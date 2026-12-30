@@ -30,11 +30,8 @@ img{width:100%;display:block}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
 <script>
-// À remplir (Supabase > Project Settings > API). Jamais la clé service_role !
-const ADRESSE = 'https://jpfghmglvmzzfkzihfqv.supabase.co';
-const CLE = 'sb_publishable_7_0JvD5yPRR67zaNqrSHrg_oWjlh_uE';
-
 const sb = supabase.createClient(ADRESSE, CLE);
 const app = document.getElementById('app');
 let uid, moi = null, scanner = null;
@@ -73,7 +70,7 @@ function menu() {
   const n = document.getElementById('nav');
   n.replaceChildren();
   if (!moi) return;
-  n.append(btn('Ma collection', collection), btn('Ajouter', ajouter), btn('Ce soir', ceSoir),
+  n.append(btn('Ma collection', collection), btn('Ajouter', ajouter), btn('Rechercher', rechercher), btn('Ce soir', ceSoir),
     btn('Ventes', pageVentes), btn('Bons plans', bonsPlans));
   if (moi.is_admin) n.append(btn('À valider', valider));
   n.append(btn('Me déconnecter', () => sb.auth.signOut()));
@@ -150,6 +147,16 @@ async function fiche(ean) {
   const u = await urls(photos);
   await page(e.titre);
   app.append(el('p', { textContent: `Code-barres ${ean}. ${moyenne ? 'Moyenne : ' + moyenne + '/5' : 'Aucune note.'}` }));
+  if (moi.is_admin) {
+    const nouveau = el('input', { value: e.titre, maxLength: 150 });
+    app.append(nouveau, btn('Corriger le titre', async () => {
+      const t = nouveau.value.trim();
+      if (!t) return dire('Le titre ne peut pas être vide.');
+      const r = ok(await sb.from('editions').update({ titre: t }).eq('ean', ean).select());
+      await fiche(ean);
+      dire(r.length ? 'Titre corrigé.' : 'Correction refusée.');
+    }));
+  }
   const maLigne = () => sb.from('bibliotheque');
   if (mienne) {
     app.append(el('div', {}, ...[1, 2, 3, 4, 5].map(n => btn(n <= mienne.note ? '★' : '☆', async () => {
@@ -274,6 +281,23 @@ async function bonsPlans() {
       await bonsPlans();
       dire(moi.is_admin ? 'Bon plan publié.' : 'Bon plan envoyé, en attente de validation.');
     }, 'fort'));
+}
+
+async function rechercher() {
+  await page('Rechercher');
+  const champ = el('input', { type: 'search', placeholder: 'Titre, par exemple : Dune' });
+  const resultats = el('div');
+  let tour = 0;
+  champ.oninput = async () => {
+    const n = ++tour;
+    const mot = champ.value.trim().replace(/[\\%_]/g, '\\$&');
+    if (mot.length < 2) return resultats.replaceChildren();
+    const liste = ok(await sb.from('editions').select('ean,titre').ilike('titre', `%${mot}%`).order('titre').limit(30));
+    if (n !== tour) return;
+    resultats.replaceChildren(...liste.map(e => el('p', {}, btn(e.titre, () => fiche(e.ean)))));
+    if (!liste.length) resultats.append(el('p', { textContent: 'Aucune édition trouvée.' }));
+  };
+  app.append(champ, resultats);
 }
 
 function carte(p, u, rafraichir) {
