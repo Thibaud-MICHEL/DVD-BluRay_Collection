@@ -365,9 +365,8 @@ async function rechercher() {
     }
     resultats.replaceChildren(...[...films.values()].map(versions => {
       const f = versions[0];
-      const photo = premieres.find(p => versions.some(v => v.ean === p.ean));
       return el('section', {},
-        el('div', { className: 'film' }, photo ? el('img', { src: u[photo.chemin], alt: '' }) : el('span', { className: 'vide', textContent: 'Pas encore de photo' }), el('div', {},
+        el('div', { className: 'film' }, el('div', {},
           el('h3', { textContent: f.film_titre || f.titre }),
           el('small', { textContent: [f.annee, versions.length + (versions.length > 1 ? ' versions' : ' version')].filter(Boolean).join(' · ') }))),
         el('div', { className: 'etagere' }, ...versions.map(e => {
