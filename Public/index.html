@@ -6,20 +6,34 @@
 <title>L’étagère</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--fond:#eef0f6;--encre:#1c1b3a;--planche:#5b4a9e;--prix:#ffd23f}
-@media(prefers-color-scheme:dark){:root{--fond:#17162b;--encre:#f1f0fa;--planche:#8b79d6}}
-body{margin:0 auto;max-width:760px;padding:16px;background:var(--fond);color:var(--encre);font-family:'Bricolage Grotesque',sans-serif}
-h1{font-size:2.4rem;font-weight:800;margin:.2em 0}
-input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;font:inherit}
+:root{color-scheme:light;--fond:#f6f7fb;--carte:#fff;--encre:#1f2233;--gris:#626779;--trait:#e2e4ee;--accent:#4f46e5}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:20px 16px 48px;background:var(--fond);color:var(--encre);font-family:'Bricolage Grotesque',sans-serif;line-height:1.5}
+h1{font-size:2rem;font-weight:800;margin:0 0 12px}
+h2{font-size:1.5rem;margin:24px 0 12px}
+h3{margin:28px 0 8px}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--trait)}
+nav:empty{display:none}
+button{font:inherit;padding:9px 16px;margin:4px 6px 4px 0;background:var(--carte);color:var(--encre);border:1px solid var(--trait);border-radius:10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.fort,nav button.actif{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button{margin:0}
+button:disabled{opacity:.6}
+input:not([type=checkbox]){display:block;width:100%;max-width:440px;padding:11px 12px;margin:10px 0;font:inherit;background:var(--carte);color:var(--encre);border:1px solid var(--trait);border-radius:10px}
 input[hidden]{display:none!important}
-button{font:inherit;padding:8px 14px;margin:4px 4px 4px 0;background:none;color:inherit;border:2px solid var(--planche);cursor:pointer}
-button.fort{background:var(--prix);border-color:var(--prix);color:#1c1b3a}
-.etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 12px;align-items:end;margin:16px 0}
-.etagere>*{margin:0;padding:0 0 8px;border:0;border-bottom:8px solid var(--planche);text-align:left}
-img{width:100%;display:block}
-.boitier b,.boitier small{display:block}
-.vide{display:grid;place-items:center;aspect-ratio:2/3;border:2px dashed var(--planche);text-align:center}
-#msg{font-weight:800}
+.etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;margin:16px 0}
+.etagere>*,#app>article{margin:0;padding:12px;text-align:left;background:var(--carte);border:1px solid var(--trait);border-radius:14px;box-shadow:0 2px 8px #1f22330f}
+#app>article{margin-bottom:12px}
+img{display:block;max-width:100%}
+.etagere img,.vide{width:100%;aspect-ratio:2/3;object-fit:contain;background:var(--fond);border-radius:8px}
+.vide{display:grid;place-items:center;text-align:center;color:var(--gris)}
+.boitier b,.boitier small{display:block;margin-top:6px}
+.etagere h3{margin:8px 0 0;font-size:1.05rem}
+small,figcaption{color:var(--gris)}
+figcaption{margin:6px 0}
+a{color:var(--accent);font-weight:800}
+#lecteur{max-width:440px}
+#msg:not(:empty){background:#fff3c4;padding:10px 14px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -58,6 +72,9 @@ async function arreter() {
 }
 async function page(titre) {
   await arreter(); dire('');
+  const onglet = { 'Ma collection': 'Ma collection', 'Ajouter un coffret': 'Ajouter', 'Rechercher': 'Rechercher',
+    'Je regarde quoi ce soir ?': 'Ce soir', 'Ventes': 'Ventes', 'Affaires en cours': 'Bons plans', 'À valider': 'À valider' }[titre];
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('actif', b.textContent === onglet));
   app.replaceChildren(el('h2', { textContent: titre }));
 }
 async function urls(photos) {
