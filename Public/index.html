@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L’étagère</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--fond:#eef0f6;--encre:#1c1b3a;--planche:#5b4a9e;--prix:#ffd23f}
+@media(prefers-color-scheme:dark){:root{--fond:#17162b;--encre:#f1f0fa;--planche:#8b79d6}}
+body{margin:0 auto;max-width:760px;padding:16px;background:var(--fond);color:var(--encre);font-family:'Bricolage Grotesque',sans-serif}
+h1{font-size:2.4rem;font-weight:800;margin:.2em 0}
+input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;font:inherit}
+input[hidden]{display:none!important}
+button{font:inherit;padding:8px 14px;margin:4px 4px 4px 0;background:none;color:inherit;border:2px solid var(--planche);cursor:pointer}
+button.fort{background:var(--prix);border-color:var(--prix);color:#1c1b3a}
+.etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 12px;align-items:end;margin:16px 0}
+.etagere>*{margin:0;padding:0 0 8px;border:0;border-bottom:8px solid var(--planche);text-align:left}
+img{width:100%;display:block}
+.boitier b,.boitier small{display:block}
+.vide{display:grid;place-items:center;aspect-ratio:2/3;border:2px dashed var(--planche);text-align:center}
+#msg{font-weight:800}
+</style>
+</head>
+<body>
+<h1>L’étagère</h1>
+<nav id="nav"></nav>
+<p id="msg" role="status"></p>
+<main id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+// À remplir (Supabase > Project Settings > API). Jamais la clé service_role !
+const ADRESSE = 'https://TON-PROJET.supabase.co';
+const CLE = 'TA_CLE_PUBLIQUE';
+
+const sb = supabase.createClient(ADRESSE, CLE);
+const app = document.getElementById('app');
+let uid, moi = null, scanner = null;
+
+function el(tag, props = {}, ...enfants) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...enfants.filter(e => e != null && e !== false));
+  return n;
+}
+const dire = t => document.getElementById('msg').textContent = t;
+function btn(texte, action, classe = '') {
+  const b = el('button', { type: 'button', textContent: texte, className: classe });
+  b.onclick = async () => { b.disabled = true; try { await action(); } finally { b.disabled = false; } };
+  return b;
+}
+function ok({ data, error }) {
+  if (error) { dire('Erreur : ' + error.message); throw error; }
+  return data;
+}
+async function arreter() {
+  if (!scanner) return;
+  const s = scanner; scanner = null;
+  try { await s.stop(); } catch {}
+}
+async function page(titre) {
+  await arreter(); dire('');
+  app.replaceChildren(el('h2', { textContent: titre }));
+}
+async function urls(photos) {
+  if (!photos.length) return {};
+  const d = ok(await sb.storage.from('photos').createSignedUrls(photos.map(p => p.chemin), 3600));
+  return Object.fromEntries(d.map(x => [x.path, x.signedUrl]));
+}
+
+function menu() {
+  const n = document.getElementById('nav');
+  n.replaceChildren();
+  if (!moi) return;
+  n.append(btn('Ma collection', collection), btn('Ajouter', ajouter), btn('Ce soir', ceSoir),
+    btn('Ventes', pageVentes), btn('Bons plans', bonsPlans));
+  if (moi.is_admin) n.append(btn('À valider', valider));
+  n.append(btn('Me déconnecter', () => sb.auth.signOut()));
+}
+
+async function connexion() {
+  await page('Connexion');
+  const mail = el('input', { type: 'email', placeholder: 'E-mail' });
+  const mdp = el('input', { type: 'password', placeholder: 'Mot de passe (8 caractères minimum)' });
+  const pseudo = el('input', { placeholder: 'Pseudo (pour créer un compte)', maxLength: 30 });
+  app.append(mail, mdp,
+    btn('Me connecter', async () => ok(await sb.auth.signInWithPassword({ email: mail.value, password: mdp.value })), 'fort'),
+    pseudo,
+    btn('Créer mon compte', async () => {
+      const p = pseudo.value.trim();
+      if (p.length < 2) return dire('Choisis un pseudo d’au moins 2 caractères.');
+      ok(await sb.auth.signUp({ email: mail.value, password: mdp.value, options: { data: { pseudo: p } } }));
+      dire('Compte créé. Vérifie tes e-mails.');
+    }));
+}
+
+async function collection() {
+  const lignes = ok(await sb.from('bibliotheque').select('ean,note,editions(titre)').eq('user_id', uid));
+  const photos = lignes.length ? ok(await sb.from('photos').select('ean,chemin').eq('statut', 'approuvee')
+    .in('ean', lignes.map(l => l.ean)).order('cree_le')) : [];
+  const u = await urls(photos);
+  await page('Ma collection');
+  if (!lignes.length) return app.append(el('p', { textContent: 'Ton étagère est vide.' }), btn('Ajouter un coffret', ajouter, 'fort'));
+  app.append(el('div', { className: 'etagere' }, ...lignes.map(l => {
+    const p = photos.find(p => p.ean === l.ean);
+    return el('button', { type: 'button', className: 'boitier', onclick: () => fiche(l.ean) },
+      p ? el('img', { src: u[p.chemin], alt: '' }) : el('span', { className: 'vide', textContent: 'Pas encore de photo' }),
+      el('b', { textContent: l.editions.titre }),
+      el('small', { textContent: l.note ? '★'.repeat(l.note) : 'Pas noté' }));
+  })));
+}
+
+async function ajouter() {
+  await page('Ajouter un coffret');
+  const code = el('input', { inputMode: 'numeric', placeholder: 'Code-barres' });
+  const titre = el('input', { placeholder: 'Titre et édition (ex. : steelbook 4K)', hidden: true, maxLength: 150 });
+  async function chercher() {
+    let ean = code.value.trim();
+    if (!/^\d{8,14}$/.test(ean)) return dire('Le code-barres contient 8 à 14 chiffres.');
+    if (ean.length === 12) ean = '0' + ean;
+    const e = ok(await sb.from('editions').select('ean').eq('ean', ean).maybeSingle());
+    if (!e) {
+      if (!titre.value.trim()) { titre.hidden = false; titre.focus(); return dire('Nouvelle édition : indique son titre, puis valide.'); }
+      ok(await sb.from('editions').insert({ ean, titre: titre.value.trim() }));
+    }
+    ok(await sb.from('bibliotheque').upsert({ user_id: uid, ean }, { onConflict: 'user_id,ean', ignoreDuplicates: true }));
+    await fiche(ean);
+  }
+  async function camera() {
+    await arreter();
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('lecteur', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A] });
+    try {
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 120 } }, async texte => {
+        if (!scanner) return;
+        code.value = texte;
+        await arreter(); await chercher();
+      });
+    } catch { scanner = null; dire('Caméra indisponible : tape le code.'); }
+  }
+  app.append(btn('Scanner avec la caméra', camera, 'fort'), el('div', { id: 'lecteur' }), code, titre, btn('Valider le code', chercher));
+}
+
+async function fiche(ean) {
+  const e = ok(await sb.from('editions').select().eq('ean', ean).single());
+  const photos = ok(await sb.from('photos').select('*,profiles(pseudo)').eq('ean', ean).order('cree_le'));
+  const mienne = ok(await sb.from('bibliotheque').select('note,vu,lien,etat').eq('user_id', uid).eq('ean', ean).maybeSingle());
+  const moyenne = ok(await sb.rpc('note_moyenne', { p_ean: ean }));
+  const u = await urls(photos);
+  await page(e.titre);
+  app.append(el('p', { textContent: `Code-barres ${ean}. ${moyenne ? 'Moyenne : ' + moyenne + '/5' : 'Aucune note.'}` }));
+  const maLigne = () => sb.from('bibliotheque');
+  if (mienne) {
+    app.append(el('div', {}, ...[1, 2, 3, 4, 5].map(n => btn(n <= mienne.note ? '★' : '☆', async () => {
+      ok(await maLigne().update({ note: n }).eq('user_id', uid).eq('ean', ean)); await fiche(ean);
+    }))), btn('Retirer de ma collection', async () => {
+      ok(await maLigne().delete().eq('user_id', uid).eq('ean', ean)); await collection();
+    }));
+  } else {
+    app.append(btn('Ajouter à ma collection', async () => { ok(await maLigne().insert({ user_id: uid, ean })); await fiche(ean); }, 'fort'));
+  }
+  await ventes(ean, mienne);
+  app.append(el('div', { className: 'etagere' }, ...photos.map(p => carte(p, u, () => fiche(ean)))));
+
+  const fichier = el('input', { type: 'file', accept: 'image/*' });
+  const accord = el('input', { type: 'checkbox' });
+  const credit = el('input', { placeholder: 'Pseudo de l’auteur, si ce n’est pas toi', maxLength: 30, hidden: !moi.is_admin });
+  app.append(el('h3', { textContent: 'Ajouter une photo' }), fichier,
+    el('label', {}, accord, moi.is_admin ? ' J’ai pris cette photo ou son auteur m’a donné son accord.'
+      : ' J’ai pris cette photo moi-même et j’autorise son affichage sur le site.'),
+    credit,
+    btn('Envoyer la photo', async () => {
+      if (!fichier.files[0] || !accord.checked) return dire('Choisis une photo et coche la case.');
+      // Redessiner l’image supprime la géolocalisation et les autres métadonnées.
+      const img = await createImageBitmap(fichier.files[0]);
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = el('canvas', { width: img.width * k, height: img.height * k });
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      const chemin = `${uid}/${crypto.randomUUID()}.jpg`;
+      ok(await sb.storage.from('photos').upload(chemin, blob, { contentType: 'image/jpeg' }));
+      ok(await sb.from('photos').insert({ ean, chemin, credit: credit.value.trim() || null, statut: moi.is_admin ? 'approuvee' : 'en_attente' }));
+      await fiche(ean);
+      dire(moi.is_admin ? 'Photo publiée.' : 'Photo envoyée, en attente de validation.');
+    }, 'fort'));
+}
+
+async function ventes(ean, mienne) {
+  const annonces = ok(await sb.rpc('annonces', { p_ean: ean }));
+  const majLigne = async valeurs => {
+    ok(await sb.from('bibliotheque').update(valeurs).eq('user_id', uid).eq('ean', ean));
+    await fiche(ean);
+  };
+  if (mienne) {
+    const lien = el('input', { type: 'url', placeholder: 'Lien Vinted, Leboncoin ou eBay', value: mienne.lien || '' });
+    const etat = el('input', { placeholder: 'Description : prix, état, contenu', maxLength: 500, value: mienne.etat || '' });
+    app.append(btn(mienne.vu ? 'Vu (annuler)' : 'Marquer comme vu', () => majLigne({ vu: !mienne.vu })),
+      el('h3', { textContent: 'Je le vends' }), lien, etat,
+      btn('Enregistrer l’annonce', async () => {
+        const l = lien.value.trim();
+        if (!/^https:\/\/(www\.)?(vinted\.(fr|be)|leboncoin\.fr|ebay\.(fr|be|com))\//.test(l)) return dire('Colle un lien Vinted, Leboncoin ou eBay.');
+        await majLigne({ lien: l, etat: etat.value.trim() });
+      }),
+      mienne.lien && btn('Retirer l’annonce', () => majLigne({ lien: null, etat: null })) || '',
+      mienne.lien && btn('Vendu (retirer de ma collection)', async () => {
+        ok(await sb.from('bibliotheque').delete().eq('user_id', uid).eq('ean', ean)); await collection();
+      }) || '');
+  }
+  if (annonces.length) app.append(el('h3', { textContent: 'En vente' }), ...annonces.map(a =>
+    el('p', {}, `${a.pseudo}${a.etat ? ' : ' + a.etat : ''}. `,
+      el('a', { href: a.lien, target: '_blank', rel: 'noopener noreferrer', textContent: 'Voir l’annonce' }))));
+}
+
+async function ceSoir() {
+  const lignes = ok(await sb.from('bibliotheque').select('ean,vu,editions(titre)').eq('user_id', uid));
+  await page('Je regarde quoi ce soir ?');
+  const aussiVus = el('input', { type: 'checkbox' });
+  const resultat = el('div');
+  let dernier;
+  function tirer() {
+    let choix = lignes.filter(l => aussiVus.checked || !l.vu);
+    if (!choix.length) return resultat.replaceChildren(el('p', { textContent: lignes.length ? 'Tu as tout vu. Coche la case pour revoir un film.' : 'Ton étagère est vide.' }));
+    if (choix.length > 1) choix = choix.filter(l => l !== dernier);
+    const l = dernier = choix[Math.floor(Math.random() * choix.length)];
+    resultat.replaceChildren(el('h3', { textContent: l.editions.titre }),
+      btn('Je le regarde', async () => {
+        ok(await sb.from('bibliotheque').update({ vu: true }).eq('user_id', uid).eq('ean', l.ean));
+        await fiche(l.ean); dire('Bonne séance !');
+      }, 'fort'),
+      btn('Un autre', tirer));
+  }
+  app.append(el('label', {}, aussiVus, ' Inclure les films déjà vus'),
+    el('p', {}, btn('Tirer un film', tirer, 'fort')), resultat);
+}
+
+const lienExterne = (href, texte) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: texte });
+
+async function pageVentes() {
+  const liste = ok(await sb.rpc('ventes'));
+  const u = await urls(liste.filter(v => v.chemin));
+  await page('Ventes');
+  app.append(el('p', { textContent: 'La vente se fait sur le site lié, pas ici. Pour vendre, ouvre un coffret de ta collection.' }));
+  if (!liste.length) return app.append(el('p', { textContent: 'Aucune annonce pour le moment.' }));
+  app.append(el('div', { className: 'etagere' }, ...liste.map(v => el('article', {},
+    v.chemin ? el('img', { src: u[v.chemin], alt: '' }) : el('span', { className: 'vide', textContent: 'Pas encore de photo' }),
+    el('h3', { textContent: v.titre }),
+    el('p', { textContent: v.description || '' }),
+    el('p', { textContent: 'Vendeur : ' + v.pseudo }),
+    lienExterne(v.lien, 'Voir l’annonce')))));
+}
+
+async function bonsPlans() {
+  const jour = new Date().toLocaleDateString('sv');
+  const liste = ok(await sb.from('bons_plans').select('*,profiles(pseudo)').or(`fin.is.null,fin.gte.${jour}`).order('id', { ascending: false }));
+  await page('Affaires en cours');
+  app.append(...liste.map(b => el('article', {},
+    el('h3', { textContent: b.titre + (b.valide ? '' : ' (en attente)') }),
+    el('p', { textContent: b.description || '' }),
+    el('p', { textContent: (b.fin ? 'Jusqu’au ' + b.fin.split('-').reverse().join('/') + '. ' : '') + 'Proposé par ' + b.profiles.pseudo }),
+    lienExterne(b.lien, 'Voir l’offre'), el('br'),
+    moi.is_admin && !b.valide && btn('Approuver', async () => { ok(await sb.from('bons_plans').update({ valide: true }).eq('id', b.id)); await bonsPlans(); }, 'fort'),
+    (moi.is_admin || b.user_id === uid) && btn('Supprimer', async () => { ok(await sb.from('bons_plans').delete().eq('id', b.id)); await bonsPlans(); }))));
+  if (!liste.length) app.append(el('p', { textContent: 'Aucun bon plan en cours.' }));
+  const titre = el('input', { placeholder: 'Titre de l’offre', maxLength: 150 });
+  const description = el('input', { placeholder: 'Prix et détails', maxLength: 500 });
+  const lien = el('input', { type: 'url', placeholder: 'Lien (https://…)' });
+  const fin = el('input', { type: 'date' });
+  app.append(el('h3', { textContent: 'Proposer un bon plan' }), titre, description, lien,
+    el('label', {}, 'Fin de l’offre (facultatif)', fin),
+    btn('Proposer', async () => {
+      if (!titre.value.trim() || !lien.value.trim().startsWith('https://')) return dire('Indique un titre et un lien en https.');
+      ok(await sb.from('bons_plans').insert({ titre: titre.value.trim(), description: description.value.trim(), lien: lien.value.trim(), fin: fin.value || null, valide: moi.is_admin }));
+      await bonsPlans();
+      dire(moi.is_admin ? 'Bon plan publié.' : 'Bon plan envoyé, en attente de validation.');
+    }, 'fort'));
+}
+
+function carte(p, u, rafraichir) {
+  const etat = { approuvee: '', en_attente: ' (en attente)', refusee: ' (refusée)' }[p.statut];
+  const changer = statut => async () => { ok(await sb.from('photos').update({ statut }).eq('id', p.id)); await rafraichir(); };
+  return el('figure', {},
+    el('img', { src: u[p.chemin], alt: 'Photo du coffret' }),
+    el('figcaption', { textContent: `Photo : ${p.credit || p.profiles.pseudo}${etat}` }),
+    moi.is_admin && p.statut !== 'approuvee' && btn('Approuver', changer('approuvee'), 'fort'),
+    moi.is_admin && p.statut === 'en_attente' && btn('Refuser', changer('refusee')),
+    p.statut === 'approuvee' && btn('Signaler', async () => {
+      ok(await sb.rpc('signaler', { p_id: p.id })); await rafraichir(); dire('Photo signalée.');
+    }),
+    (moi.is_admin || p.user_id === uid) && btn('Supprimer', async () => {
+      ok(await sb.storage.from('photos').remove([p.chemin]));
+      ok(await sb.from('photos').delete().eq('id', p.id)); await rafraichir();
+    }));
+}
+
+async function valider() {
+  const photos = ok(await sb.from('photos').select('*,profiles(pseudo),editions(titre)').eq('statut', 'en_attente').order('cree_le'));
+  const editions = ok(await sb.from('editions').select('ean,titre,photos(statut)'));
+  const u = await urls(photos);
+  await page('À valider');
+  app.append(el('div', { className: 'etagere' }, ...photos.map(p => {
+    const c = carte(p, u, valider);
+    c.prepend(el('b', { textContent: p.editions.titre }));
+    return c;
+  })));
+  app.append(el('h3', { textContent: 'Éditions sans photo' }),
+    ...editions.filter(e => !e.photos.some(p => p.statut === 'approuvee')).map(e => btn(e.titre, () => fiche(e.ean))));
+}
+
+sb.auth.onAuthStateChange((_evenement, session) => {
+  const id = session?.user.id ?? null;
+  if (id === uid) return;
+  uid = id;
+  setTimeout(async () => {
+    moi = uid ? ok(await sb.from('profiles').select().eq('id', uid).single()) : null;
+    menu();
+    await (moi ? collection() : connexion());
+  }, 0);
+});
+</script>
+</body>
+</html>
