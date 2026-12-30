@@ -31,7 +31,7 @@ button.fort,nav button.actif{background:var(--accent);border-color:var(--accent)
 button:disabled{opacity:.6}
 input:not([type=checkbox]){display:block;width:100%;max-width:440px;padding:11px 12px;margin:10px 0;font:inherit;background:var(--carte);color:var(--encre);border:1px solid var(--trait);border-radius:10px}
 input[hidden]{display:none!important}
-.etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;margin:16px 0}
+.etagere{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin:16px 0}
 .etagere>*,#app>article{margin:0;padding:12px;text-align:left;background:var(--carte);border:1px solid var(--trait);border-radius:14px;box-shadow:0 4px 14px #0005}
 #app>article{margin-bottom:12px}
 img{display:block;max-width:100%}
@@ -358,17 +358,22 @@ async function rechercher() {
     const premieres = photos.filter((p, i) => photos.findIndex(q => q.ean === p.ean) === i);
     const u = await urls(premieres);
     if (n !== tour) return;
+    // Même titre (sans tenir compte des majuscules, accents et espaces) = même film.
+    const norme = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') || t;
     const films = new Map();
     for (const e of liste) {
-      const cle = e.film_titre ? `${e.film_titre.toLowerCase()}|${e.annee || ''}` : e.ean;
+      const cle = e.film_titre ? norme(e.film_titre) : e.ean;
       films.set(cle, [...(films.get(cle) || []), e]);
     }
-    resultats.replaceChildren(...[...films.values()].map(versions => {
+    // Deux années différentes = deux films (remake).
+    const groupes = [...films.values()].flatMap(v => {
+      const annees = [...new Set(v.map(e => e.annee).filter(Boolean))];
+      return annees.length < 2 ? [v] : annees.map((a, i) => v.filter(e => e.annee === a || (!e.annee && i === 0)));
+    });
+    resultats.replaceChildren(...groupes.map(versions => {
       const f = versions[0];
       return el('section', {},
-        el('div', { className: 'film' }, el('div', {},
-          el('h3', { textContent: f.film_titre || f.titre }),
-          el('small', { textContent: [f.annee, versions.length + (versions.length > 1 ? ' versions' : ' version')].filter(Boolean).join(' · ') }))),
+        el('h3', { textContent: (f.film_titre || f.titre) + (versions.find(e => e.annee) ? ` (${versions.find(e => e.annee).annee})` : '') }),
         el('div', { className: 'etagere' }, ...versions.map(e => {
           const p = premieres.find(p => p.ean === e.ean);
           return el('button', { type: 'button', className: 'boitier', onclick: () => fiche(e.ean) },
