@@ -44,6 +44,10 @@ figcaption{margin:6px 0}
 a{color:var(--accent);font-weight:800}
 #lecteur{max-width:440px}
 #msg:not(:empty){background:#3a3115;color:#ffe39a;padding:10px 14px;border-radius:10px}
+select{display:block;width:100%;max-width:440px;padding:11px 12px;margin:10px 0;font:inherit;background:var(--carte);color:var(--encre);border:1px solid var(--trait);border-radius:10px}
+.film{display:flex;gap:16px;align-items:flex-end;margin-top:28px}
+.film>img,.film>.vide{width:130px;flex:none;aspect-ratio:2/3;object-fit:contain;border-radius:10px}
+footer{margin-top:40px;font-size:.75rem;color:var(--gris)}
 </style>
 </head>
 <body>
@@ -135,21 +139,51 @@ async function collection() {
   })));
 }
 
+const filmsConnus = async () => ok(await sb.from('editions').select('film_titre,film_vo,annee').not('film_titre', 'is', null).limit(1000));
+
+function champsFilm(connus, v) {
+  const titre = el('input', { value: v.film_titre || '', placeholder: 'Titre du film ou du coffret, ex. : 28 jours plus tard', maxLength: 80 });
+  const vo = el('input', { value: v.film_vo || '', placeholder: 'Titre original (facultatif), ex. : 28 Days Later', maxLength: 80 });
+  const annee = el('input', { value: v.annee || '', placeholder: 'Année (facultatif)', inputMode: 'numeric', maxLength: 4 });
+  const suggestions = el('datalist', { id: 'films' }, ...[...new Set(connus.map(f => f.film_titre))].map(t => el('option', { value: t })));
+  titre.setAttribute('list', 'films');
+  titre.onchange = () => {
+    const f = connus.find(f => f.film_titre === titre.value.trim());
+    if (f) { vo.value = f.film_vo || ''; annee.value = f.annee || ''; }
+  };
+  const lire = () => ({ film_titre: titre.value.trim() || null, film_vo: vo.value.trim() || null, annee: annee.value.trim() || null });
+  return { bloc: el('div', {}, titre, suggestions, vo, annee), lire };
+}
+
+const deroulant = options => el('select', {}, ...options.map(o => el('option', { textContent: o })));
+
 async function ajouter() {
   await page('Ajouter un coffret');
   const code = el('input', { inputMode: 'numeric', placeholder: 'Code-barres' });
-  const titre = el('input', { placeholder: 'Titre et édition (ex. : steelbook 4K)', hidden: true, maxLength: 150 });
+  const nouveau = el('div');
+  async function garder(ean) {
+    ok(await sb.from('bibliotheque').upsert({ user_id: uid, ean }, { onConflict: 'user_id,ean', ignoreDuplicates: true }));
+    await fiche(ean);
+  }
   async function chercher() {
     let ean = code.value.trim();
     if (!/^\d{8,14}$/.test(ean)) return dire('Le code-barres contient 8 à 14 chiffres.');
     if (ean.length === 12) ean = '0' + ean;
     const e = ok(await sb.from('editions').select('ean').eq('ean', ean).maybeSingle());
-    if (!e) {
-      if (!titre.value.trim()) { titre.hidden = false; titre.focus(); return dire('Nouvelle édition : indique son titre, puis valide.'); }
-      ok(await sb.from('editions').insert({ ean, titre: titre.value.trim() }));
-    }
-    ok(await sb.from('bibliotheque').upsert({ user_id: uid, ean }, { onConflict: 'user_id,ean', ignoreDuplicates: true }));
-    await fiche(ean);
+    if (e) return garder(ean);
+    const film = champsFilm(await filmsConnus(), {});
+    const format = deroulant(['4K', 'Blu-ray', 'DVD', '4K + Blu-ray']);
+    const boitier = deroulant(['Boîtier classique', 'Steelbook', 'Digipack', 'Coffret']);
+    const precision = el('input', { placeholder: 'Précision (facultatif) : collector, enseigne…', maxLength: 60 });
+    nouveau.replaceChildren(el('h3', { textContent: 'Nouvelle édition : quel film ?' }), film.bloc,
+      el('h3', { textContent: 'Quelle version ?' }), format, boitier, precision,
+      btn('Enregistrer cette édition', async () => {
+        const f = film.lire();
+        if (!f.film_titre) return dire('Écris le titre du film.');
+        const version = [format.value, boitier.value !== 'Boîtier classique' ? boitier.value : '', precision.value.trim()].filter(Boolean).join(' ');
+        ok(await sb.from('editions').insert({ ean, titre: `${f.film_titre} – ${version}`.slice(0, 150), version, ...f }));
+        await garder(ean);
+      }, 'fort'));
   }
   async function camera() {
     await arreter();
@@ -163,7 +197,7 @@ async function ajouter() {
       });
     } catch { scanner = null; dire('Caméra indisponible : tape le code.'); }
   }
-  app.append(btn('Scanner avec la caméra', camera, 'fort'), el('div', { id: 'lecteur' }), code, titre, btn('Valider le code', chercher));
+  app.append(btn('Scanner avec la caméra', camera, 'fort'), el('div', { id: 'lecteur' }), code, btn('Valider le code', chercher), nouveau);
 }
 
 async function fiche(ean) {
@@ -176,12 +210,12 @@ async function fiche(ean) {
   app.append(el('p', { textContent: `Code-barres ${ean}. ${moyenne ? 'Moyenne : ' + moyenne + '/5' : 'Aucune note.'}` }));
   if (moi.is_admin) {
     const nouveau = el('input', { value: e.titre, maxLength: 150 });
-    app.append(nouveau, btn('Corriger le titre', async () => {
-      const t = nouveau.value.trim();
-      if (!t) return dire('Le titre ne peut pas être vide.');
-      const r = ok(await sb.from('editions').update({ titre: t }).eq('ean', ean).select());
-      await fiche(ean);
-      dire(r.length ? 'Titre corrigé.' : 'Correction refusée.');
+    const version = el('input', { value: e.version || '', placeholder: 'Version, ex. : 4K Steelbook', maxLength: 80 });
+    const film = champsFilm(await filmsConnus(), e);
+    app.append(el('h3', { textContent: 'Modifier la fiche' }), nouveau, version, film.bloc, btn('Enregistrer la fiche', async () => {
+      if (!nouveau.value.trim()) return dire('Le titre ne peut pas être vide.');
+      ok(await sb.from('editions').update({ titre: nouveau.value.trim(), version: version.value.trim() || null, ...film.lire() }).eq('ean', ean));
+      await fiche(ean); dire('Fiche enregistrée.');
     }));
   }
   const maLigne = () => sb.from('bibliotheque');
@@ -312,17 +346,38 @@ async function bonsPlans() {
 
 async function rechercher() {
   await page('Rechercher');
-  const champ = el('input', { type: 'search', placeholder: 'Titre, par exemple : Dune' });
+  const champ = el('input', { type: 'search', placeholder: 'Titre du film, par exemple : 28 days later' });
   const resultats = el('div');
   let tour = 0;
   champ.oninput = async () => {
     const n = ++tour;
     const mot = champ.value.trim().replace(/[\\%_]/g, '\\$&');
     if (mot.length < 2) return resultats.replaceChildren();
-    const liste = ok(await sb.from('editions').select('ean,titre').ilike('titre', `%${mot}%`).order('titre').limit(30));
+    const liste = ok(await sb.from('editions').select('ean,titre,version,film_titre,annee').ilike('recherche', `%${mot}%`).order('titre').limit(60));
+    const photos = liste.length ? ok(await sb.from('photos').select('ean,chemin').eq('statut', 'approuvee').in('ean', liste.map(e => e.ean)).order('cree_le')) : [];
+    const premieres = photos.filter((p, i) => photos.findIndex(q => q.ean === p.ean) === i);
+    const u = await urls(premieres);
     if (n !== tour) return;
-    resultats.replaceChildren(...liste.map(e => el('p', {}, btn(e.titre, () => fiche(e.ean)))));
-    if (!liste.length) resultats.append(el('p', { textContent: 'Aucune édition trouvée.' }));
+    const films = new Map();
+    for (const e of liste) {
+      const cle = e.film_titre ? `${e.film_titre.toLowerCase()}|${e.annee || ''}` : e.ean;
+      films.set(cle, [...(films.get(cle) || []), e]);
+    }
+    resultats.replaceChildren(...[...films.values()].map(versions => {
+      const f = versions[0];
+      const photo = premieres.find(p => versions.some(v => v.ean === p.ean));
+      return el('section', {},
+        el('div', { className: 'film' }, photo ? el('img', { src: u[photo.chemin], alt: '' }) : el('span', { className: 'vide', textContent: 'Pas encore de photo' }), el('div', {},
+          el('h3', { textContent: f.film_titre || f.titre }),
+          el('small', { textContent: [f.annee, versions.length + (versions.length > 1 ? ' versions' : ' version')].filter(Boolean).join(' · ') }))),
+        el('div', { className: 'etagere' }, ...versions.map(e => {
+          const p = premieres.find(p => p.ean === e.ean);
+          return el('button', { type: 'button', className: 'boitier', onclick: () => fiche(e.ean) },
+            p ? el('img', { src: u[p.chemin], alt: '' }) : el('span', { className: 'vide', textContent: 'Pas encore de photo' }),
+            el('b', { textContent: e.version || e.titre }));
+        })));
+    }));
+    if (!liste.length) resultats.append(el('p', { textContent: 'Aucune version enregistrée pour ce film.' }));
   };
   app.append(champ, resultats);
 }
