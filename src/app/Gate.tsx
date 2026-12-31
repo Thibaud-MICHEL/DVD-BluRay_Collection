@@ -61,6 +61,7 @@ export default function Gate() {
       <input name="pseudo" placeholder="Pseudo (pour créer un compte)" maxLength={30} className={field} />
       <button value="signup" className="min-h-11 rounded-lg border border-line font-bold">Créer mon compte</button>
       <p role="alert">{message}</p>
+      <p className="text-center text-xs text-dim"><a className="underline" href="/confidentialite.html">Confidentialité</a> · <a className="underline" href="/conditions.html">Conditions d’utilisation</a></p>
     </form> : <p>{message || 'Chargement…'}</p>}
   </main>
 }
