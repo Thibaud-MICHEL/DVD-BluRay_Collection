@@ -1,0 +1,68 @@
+import { createClient } from '@supabase/supabase-js'
+import { SUPABASE_URL, SUPABASE_KEY } from './config'
+
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY)
+const COLS = 'titre,film_titre,annee,genre,realisateur,version'
+const known = new Map<string, string>()
+const state = (m: any) => `${!!m.favorite}|${!!m.wanted}`
+const check = ({ data, error }: any): any => { if (error) throw error; return data }
+const userId = async () => (await sb.auth.getSession()).data.session!.user.id
+
+async function posters(eans: string[]) {
+  if (!eans.length) return new Map<string, string>()
+  const uid = await userId()
+  const all = check(await sb.from('photos').select('ean,chemin,statut,user_id').in('ean', eans).order('cree_le'))
+  const list = all.filter((p: any) => p.statut === 'approuvee' || p.user_id === uid)
+  if (!list.length) return new Map<string, string>()
+  const signed = check(await sb.storage.from('photos').createSignedUrls(list.map((p: any) => p.chemin), 3600))
+  return new Map<string, string>(list.map((p: any, i: number) => [p.ean, signed[i].signedUrl]))
+}
+
+const toMovie = (ean: string, e: any, poster?: string) => ({
+  id: ean, title: (e.film_titre || e.titre) as string, year: Number(e.annee) || 0,
+  format: (e.version?.startsWith('4K') ? '4K UHD' : e.version?.startsWith('Blu') ? 'Blu-ray' : 'DVD') as '4K UHD' | 'Blu-ray' | 'DVD',
+  genre: (e.genre || '') as string, director: (e.realisateur || '') as string, poster,
+})
+
+export async function load() {
+  const rows = check(await sb.from('bibliotheque').select(`ean,favori,envie,editions(${COLS})`).eq('user_id', await userId()))
+  const images = await posters(rows.map((r: any) => r.ean))
+  known.clear()
+  return rows.map((r: any) => {
+    const movie = { ...toMovie(r.ean, r.editions, images.get(r.ean)), favorite: r.favori as boolean, wanted: r.envie as boolean }
+    known.set(r.ean, state(movie))
+    return movie
+  })
+}
+
+export async function findEdition(ean: string) {
+  const e = check(await sb.from('editions').select(COLS).eq('ean', ean).maybeSingle())
+  return e ? toMovie(ean, e, (await posters([ean])).get(ean)) : null
+}
+
+export async function save(movies: any[]) {
+  for (const m of movies) {
+    if (!/^\d{8,14}$/.test(m.id) || known.get(m.id) === state(m)) continue
+    if (!known.has(m.id)) check(await sb.from('editions').upsert(
+      { ean: m.id, titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.format },
+      { onConflict: 'ean', ignoreDuplicates: true }))
+    check(await sb.from('bibliotheque').upsert({ user_id: await userId(), ean: m.id, favori: !!m.favorite, envie: !!m.wanted }, { onConflict: 'user_id,ean' }))
+    known.set(m.id, state(m))
+  }
+}
+
+export async function addPhoto(ean: string, file: File) {
+  const img = await createImageBitmap(file)
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width * k
+  canvas.height = img.height * k
+  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob>(done => canvas.toBlob(b => done(b!), 'image/jpeg', 0.85))
+  const uid = await userId()
+  const chemin = `${uid}/${crypto.randomUUID()}.jpg`
+  check(await sb.storage.from('photos').upload(chemin, blob, { contentType: 'image/jpeg' }))
+  const profile = check(await sb.from('profiles').select('is_admin').eq('id', uid).single())
+  check(await sb.from('photos').insert({ ean, chemin, statut: profile.is_admin ? 'approuvee' : 'en_attente' }))
+  return URL.createObjectURL(blob)
+}

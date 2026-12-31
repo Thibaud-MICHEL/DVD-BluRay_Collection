@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Disc3, Film, Grid2X2, Heart, LayoutGrid, List, Menu, Moon, Plus, Search, Shuffle, ShoppingBag, Tag, Users, X, type LucideIcon } from 'lucide-react'
+import Scanner from './Scanner'
+import { save, findEdition, addPhoto } from './supabase'
 
 const formats = ['4K UHD', 'Blu-ray', 'DVD'] as const
 type Format = typeof formats[number]
@@ -197,8 +199,8 @@ function Friends({ movies, circle, onUpdate }: { movies: Movie[]; circle: Circle
   </>
 }
 
-export default function App() {
-  const [movies, setMovies] = useStored('cine-films', initial)
+export default function App({ initialMovies }: { initialMovies: Movie[] }) {
+  const [movies, setMovies] = useState<Movie[]>(initialMovies)
   const [view, setView] = useState<View>('collection')
   const [format, setFormat] = useState<Format | 'all'>('all')
   const [query, setQuery] = useState('')
@@ -241,6 +243,20 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(''), 3600)
     return () => window.clearTimeout(timer)
   }, [notice])
+
+  useEffect(() => {
+    save(movies).catch(error => setNotice(`Erreur : ${error.message}`))
+  }, [movies])
+
+  async function addByCode(ean: string) {
+    const found = await findEdition(ean)
+    if (!found) return 'Nouvelle édition : remplis les champs ci-dessous, puis ajoute-la.'
+    const existing = movies.find(item => item.id === ean)
+    setMovies(current => [{ ...found, favorite: existing?.favorite, wanted: false }, ...current.filter(item => item.id !== ean)])
+    setModal(null)
+    setNotice(`« ${found.title} » est dans ta collection.`)
+    return ''
+  }
 
   function navigate(next: View, nextFormat: Format | 'all' = 'all') {
     if (next === 'tonight' && !tonight) drawMovie()
@@ -285,8 +301,13 @@ export default function App() {
     const movieTitle = String(data.get('title')).trim()
     if (!movieTitle) return
     const wanted = data.get('destination') === 'wishlist'
-    const movie: Movie = { id: crypto.randomUUID(), title: movieTitle, year: Number(data.get('year')), genre: String(data.get('genre')), director: String(data.get('director')).trim(), format: data.get('format') as Format, wanted }
-    setMovies(current => [movie, ...current])
+    const movie: Movie = { id: String(data.get('ean')).trim().replace(/^(\d{12})$/, '0$1'), title: movieTitle, year: Number(data.get('year')), genre: String(data.get('genre')), director: String(data.get('director')).trim(), format: data.get('format') as Format, wanted }
+    if (!/^\d{8,14}$/.test(movie.id)) return setNotice('Code-barres invalide.')
+    setMovies(current => [movie, ...current.filter(item => item.id !== movie.id)])
+    const photo = data.get('photo') as File
+    if (photo?.size) save([movie]).then(() => addPhoto(movie.id, photo))
+      .then(poster => setMovies(current => current.map(item => item.id === movie.id ? { ...item, poster } : item)))
+      .catch(error => setNotice(`Erreur : ${error.message}`))
     navigate(wanted ? 'wishlist' : 'collection')
     setSort('recent')
     setModal(null)
@@ -409,6 +430,8 @@ export default function App() {
             <button ref={closeDialog} type="button" aria-label="Fermer" onClick={() => setModal(null)} className={`${control} size-11 shrink-0 px-0`}><X size={20} /></button>
           </div>
           {modal === 'add' && <form onSubmit={addMovie} className="grid gap-4">
+            <Scanner onCode={addByCode} />
+            <label className="grid gap-1.5 text-sm font-bold">Photo du coffret (facultatif)<input type="file" name="photo" accept="image/*" /></label>
             <label className="grid gap-1.5 text-sm font-bold">Titre<input name="title" className={field} required pattern=".*\S.*" maxLength={100} placeholder="Ex. Le Samouraï" /></label>
             <div className="grid gap-3 min-[380px]:grid-cols-2">
               <label className="grid gap-1.5 text-sm font-bold">Année<input name="year" type="number" min={1888} max={new Date().getFullYear() + 5} className={field} required placeholder="1967" /></label>
