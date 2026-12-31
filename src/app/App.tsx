@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Disc3, Film, Grid2X2, Heart, LayoutGrid, List, Menu, Moon, Plus, Search, Shuffle, ShoppingBag, Tag, Users, X, type LucideIcon } from 'lucide-react'
 import Scanner from './Scanner'
+import Fiche from './Fiche'
 import { save, findEdition, addPhoto } from './supabase'
 
 const formats = ['4K UHD', 'Blu-ray', 'DVD'] as const
@@ -461,6 +462,9 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
                 {!active.wanted && <button type="button" className={control} onClick={() => openSaleEditor(active.id)}><Tag size={16} />{sales[active.id] === undefined ? 'Préparer une vente' : 'Modifier l’annonce'}</button>}
                 {active.wanted && <button type="button" className={primary} onClick={() => { setMovies(current => current.map(movie => movie.id === active.id ? { ...movie, wanted: false } : movie)); setNotice(`« ${active.title} » est maintenant dans votre collection.`); setModal(null); navigate('collection') }}><Plus size={17} />Passer en collection</button>}
               </div>
+              <Fiche key={active.id} movie={active}
+                onRemove={() => { setMovies(current => current.filter(item => item.id !== active.id)); setModal(null) }}
+                onChange={next => setMovies(current => current.map(item => item.id === next.id ? next : item))} />
             </div>
           </div>}
         </div>

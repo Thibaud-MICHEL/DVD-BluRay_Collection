@@ -66,3 +66,29 @@ export async function addPhoto(ean: string, file: File) {
   check(await sb.from('photos').insert({ ean, chemin, statut: profile.is_admin ? 'approuvee' : 'en_attente' }))
   return URL.createObjectURL(blob)
 }
+
+export async function details(ean: string) {
+  const uid = await userId()
+  return {
+    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier').eq('user_id', uid).eq('ean', ean).maybeSingle()),
+    average: check(await sb.rpc('notes_edition', { p_ean: ean }))[0],
+    admin: check(await sb.from('profiles').select('is_admin').eq('id', uid).single()).is_admin as boolean,
+  }
+}
+export async function rate(ean: string, column: string, note: number) {
+  check(await sb.from('bibliotheque').update({ [column]: note }).eq('user_id', await userId()).eq('ean', ean))
+}
+export async function remove(ean: string) {
+  check(await sb.from('bibliotheque').delete().eq('user_id', await userId()).eq('ean', ean))
+  known.delete(ean)
+}
+export async function correct(m: any) {
+  const rows = check(await sb.from('editions').update({ titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.format }).eq('ean', m.id).select('ean'))
+  if (!rows.length) throw new Error('Correction refusée.')
+}
+export async function owned(ean: string) {
+  const row = check(await sb.from('bibliotheque').select('envie,editions(titre,film_titre)').eq('user_id', await userId()).eq('ean', ean).maybeSingle())
+  if (!row) return '❌ Non, cette édition n’est pas dans ta collection.'
+  const title = row.editions.film_titre || row.editions.titre
+  return row.envie ? `🔖 « ${title} » est dans ta liste d’envies.` : `✅ Oui, tu as déjà « ${title} ».`
+}
