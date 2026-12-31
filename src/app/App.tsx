@@ -6,20 +6,7 @@ type Format = typeof formats[number]
 type View = 'collection' | 'favorites' | 'wishlist' | 'tonight' | 'sales' | 'deals' | 'friends'
 type Movie = { id: string; title: string; year: number; format: Format; genre: string; director: string; poster?: string; favorite?: boolean; wanted?: boolean }
 type Deal = { movie: Movie; price: number; original: number }
-const initial: Movie[] = [
-  { id: 'dune', title: 'Dune : Deuxième partie', year: 2024, format: '4K UHD', genre: 'Science-fiction', director: 'Denis Villeneuve', favorite: true },
-  { id: 'blade', title: 'Blade Runner 2049', year: 2017, format: '4K UHD', genre: 'Science-fiction', director: 'Denis Villeneuve' },
-  { id: 'interstellar', title: 'Interstellar', year: 2014, format: 'Blu-ray', genre: 'Science-fiction', director: 'Christopher Nolan', favorite: true },
-  { id: 'oppenheimer', title: 'Oppenheimer', year: 2023, format: '4K UHD', genre: 'Biographie', director: 'Christopher Nolan' },
-  { id: 'matrix', title: 'Matrix', year: 1999, format: 'DVD', genre: 'Science-fiction', director: 'Lana et Lilly Wachowski' },
-  { id: 'grandbudapest', title: 'The Grand Budapest Hotel', year: 2014, format: 'Blu-ray', genre: 'Comédie', director: 'Wes Anderson' },
-  { id: 'parasite', title: 'Parasite', year: 2019, format: 'Blu-ray', genre: 'Thriller', director: 'Bong Joon-ho', favorite: true },
-  { id: 'alien', title: 'Alien, le huitième passager', year: 1979, format: 'DVD', genre: 'Science-fiction', director: 'Ridley Scott' },
-  { id: 'arrival', title: 'Premier Contact', year: 2016, format: 'Blu-ray', genre: 'Science-fiction', director: 'Denis Villeneuve' },
-  { id: 'madmax', title: 'Mad Max: Fury Road', year: 2015, format: '4K UHD', genre: 'Action', director: 'George Miller' },
-  { id: 'pulp', title: 'Pulp Fiction', year: 1994, format: '4K UHD', genre: 'Thriller', director: 'Quentin Tarantino', wanted: true },
-  { id: 'whiplash', title: 'Whiplash', year: 2014, format: 'Blu-ray', genre: 'Drame', director: 'Damien Chazelle', wanted: true },
-].map(movie => ({ ...movie, poster: `${import.meta.env.BASE_URL}images/${movie.id}.jpg` })) as Movie[]
+const initial: Movie[] = []
 
 const pages = [
   { id: 'collection', label: 'Ma collection', icon: LayoutGrid },
@@ -30,11 +17,7 @@ const pages = [
   { id: 'favorites', label: 'Mes favoris', icon: Heart },
   { id: 'wishlist', label: 'Liste d’envies', icon: Bookmark },
 ] as const
-const sampleDeals: Deal[] = [
-  { movie: { id: 'batman', title: 'The Batman', year: 2022, format: '4K UHD', genre: 'Action', director: 'Matt Reeves', poster: `${import.meta.env.BASE_URL}images/batman.jpg` }, price: 14.99, original: 24.99 },
-  { movie: initial.find(movie => movie.id === 'whiplash')!, price: 7.99, original: 12.99 },
-  { movie: { id: 'inception', title: 'Inception', year: 2010, format: 'Blu-ray', genre: 'Science-fiction', director: 'Christopher Nolan', poster: `${import.meta.env.BASE_URL}images/inception.jpg` }, price: 9.99, original: 14.99 },
-]
+const sampleDeals: Deal[] = []
 const euro = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const formatStyle: Record<Format, string> = {
   '4K UHD': 'text-[#ffd49a] border-[#765430] bg-[#38261c]',
@@ -131,7 +114,16 @@ function OfferCard({ movie, price, original, children }: { movie: Movie; price: 
 }
 
 type Circle = { names: string[]; voter: number; votes: Partial<Record<number, string>>; picks: string[] }
-const initialCircle: Circle = { names: ['Moi', 'Camille', 'Sam'], voter: 0, votes: { 1: 'interstellar', 2: 'dune' }, picks: ['dune', 'interstellar', 'grandbudapest'] }
+const initialCircle: Circle = { names: ['Moi'], voter: 0, votes: {}, picks: [] }
+
+// Conserve les données dans ce navigateur.
+function useStored<T>(key: string, start: T) {
+  const [value, setValue] = useState<T>(() => {
+    try { const saved = localStorage.getItem(key); return saved ? JSON.parse(saved) as T : start } catch { return start }
+  })
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* stockage indisponible */ } }, [key, value])
+  return [value, setValue] as const
+}
 
 function Friends({ movies, circle, onUpdate }: { movies: Movie[]; circle: Circle; onUpdate: (next: Circle) => void }) {
   const [error, setError] = useState('')
@@ -162,7 +154,7 @@ function Friends({ movies, circle, onUpdate }: { movies: Movie[]; circle: Circle
           {movies.length > candidates.length && <button type="button" className={control} onClick={() => {
             const pool = movies.filter(movie => !circle.picks.includes(movie.id))
             const next = pool[Math.floor(Math.random() * pool.length)]
-            if (next) onUpdate({ ...circle, votes: {}, picks: [...circle.picks.slice(1), next.id] })
+            if (next) onUpdate({ ...circle, votes: {}, picks: [...circle.picks.slice(-2), next.id] })
           }}><Shuffle size={17} /> Nouveau vote</button>}
         </div>
         <p className="mt-3 text-sm text-dim">Un vote par personne. Un nouveau vote change un film et remet les compteurs à zéro.</p>
@@ -199,14 +191,14 @@ function Friends({ movies, circle, onUpdate }: { movies: Movie[]; circle: Circle
           {error && <p id="friend-error" role="alert" className="text-sm text-[#ffad98]">{error}</p>}
           <button type="submit" className={primary}><Plus size={17} /> Ajouter au cercle</button>
         </form>
-        <p className="mt-4 text-sm leading-relaxed text-dim">Camille et Sam sont des exemples. Aucun compte ni invitation n’est créé ; le vote reste dans cette session.</p>
+        <p className="mt-4 text-sm leading-relaxed text-dim">Aucun compte ni invitation n’est créé ; le vote reste sur cet appareil.</p>
       </section>
     </div>
   </>
 }
 
 export default function App() {
-  const [movies, setMovies] = useState(initial)
+  const [movies, setMovies] = useStored('cine-films', initial)
   const [view, setView] = useState<View>('collection')
   const [format, setFormat] = useState<Format | 'all'>('all')
   const [query, setQuery] = useState('')
@@ -215,10 +207,10 @@ export default function App() {
   const [modal, setModal] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [tonightId, setTonightId] = useState<string | null>(null)
-  const [sales, setSales] = useState<Record<string, number>>({ blade: 16, matrix: 5 })
+  const [sales, setSales] = useStored<Record<string, number>>('cine-ventes', {})
   const [saleMovieId, setSaleMovieId] = useState('')
   const [saleLocked, setSaleLocked] = useState(false)
-  const [circle, setCircle] = useState(initialCircle)
+  const [circle, setCircle] = useStored('cine-cercle', initialCircle)
   const [menuOpen, setMenuOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const closeDialog = useRef<HTMLButtonElement>(null)
@@ -277,7 +269,7 @@ export default function App() {
     setSales(current => ({ ...current, [saleMovieId]: price }))
     setModal(null)
     navigate('sales')
-    setNotice('Annonce enregistrée dans cette session.')
+    setNotice('Annonce enregistrée sur cet appareil.')
   }
   function removeSale(movie: Movie) {
     setSales(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== movie.id)))
@@ -357,9 +349,9 @@ export default function App() {
             </section>
           </>}
           {view === 'deals' && <>
-            <PageBanner icon={Tag} eyebrow="À guetter" title="Bons plans" description="Une sélection d’éditions à repérer pour votre liste d’envies. Les prix sont fictifs : aucune promotion réelle n’est garantie." />
+            <PageBanner icon={Tag} eyebrow="À guetter" title="Bons plans" description="Les éditions à repérer pour votre liste d’envies." />
             <section aria-labelledby="deals-title" className="mt-7">
-              <h2 id="deals-title" className="font-display text-4xl leading-none font-bold uppercase">Offres de démonstration</h2>
+              <h2 id="deals-title" className="font-display text-4xl leading-none font-bold uppercase">Affaires en cours</h2>
               <p aria-live="polite" className="mt-2 mb-5 text-sm text-dim">{deals.length} {deals.length === 1 ? 'offre' : 'offres'}</p>
               {deals.length > 0 ? <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                 {deals.map(({ movie, price, original }) => {
@@ -369,19 +361,18 @@ export default function App() {
                       : <button type="button" className={control} onClick={() => addDealToWishlist(movie)}><Bookmark size={17} /> Ajouter à mes envies</button>}
                   </OfferCard>
                 })}
-              </div> : <p className="rounded-xl border border-dashed border-line bg-panel p-5 text-sm text-dim">Aucun bon plan ne correspond à cette recherche.</p>}
+              </div> : <p className="rounded-xl border border-dashed border-line bg-panel p-5 text-sm text-dim">Aucun bon plan pour le moment.</p>}
             </section>
           </>}
-          {view === 'collection' && !query.trim() && format === 'all' && <section aria-labelledby="featured-title" className="relative isolate flex min-h-[320px] items-center overflow-hidden rounded-2xl border border-[#57392e] bg-[#231818] sm:min-h-[326px]">
-            <img src={`${import.meta.env.BASE_URL}images/dunes.webp`} alt="" onError={event => { event.currentTarget.hidden = true }} className="absolute inset-0 -z-20 size-full object-cover object-[68%_53%]" />
+          {view === 'collection' && !query.trim() && format === 'all' && owned[0] && <section aria-labelledby="featured-title" className="relative isolate flex min-h-[320px] items-center overflow-hidden rounded-2xl border border-[#57392e] bg-[#231818] sm:min-h-[326px]">
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#141014] via-[#141014]/70 to-transparent sm:via-[#141014]/30" />
             <div className="relative w-full px-5 py-7 sm:px-9 xl:px-10">
               <p className="mb-3 inline-flex items-center gap-2.5 rounded-full border border-[#a65c49] bg-[#392420] px-3 py-1 text-xs font-extrabold tracking-[.15em] text-[#ffaf9b] uppercase"><span className="size-1.5 rounded-full bg-flare" />À la une</p>
-              <h1 id="featured-title" className="max-w-[630px] font-display text-[clamp(2.55rem,5vw,5rem)] leading-[.88] font-bold tracking-[-.01em] uppercase">Dune : Deuxième<br />partie</h1>
-              <p className="mt-4 flex flex-wrap items-center gap-2.5 text-sm font-bold text-[#e5d8d5]">2024 <span aria-hidden="true">·</span> Science-fiction <span aria-hidden="true">·</span> Denis Villeneuve</p>
-              <button type="button" onClick={() => setModal('dune')} className="mt-5 inline-flex min-h-11 items-center gap-2.5 rounded-lg bg-[#f9f3ed] px-4 text-sm font-extrabold text-[#1c1716] hover:bg-[#ffd1c3]">Voir la fiche <ArrowRight size={17} /></button>
+              <h1 id="featured-title" className="max-w-[630px] font-display text-[clamp(2.55rem,5vw,5rem)] leading-[.88] font-bold tracking-[-.01em] uppercase">{owned[0].title}</h1>
+              <p className="mt-4 flex flex-wrap items-center gap-2.5 text-sm font-bold text-[#e5d8d5]">{[owned[0].year, owned[0].genre, owned[0].director].filter(Boolean).join(' · ')}</p>
+              <button type="button" onClick={() => setModal(owned[0].id)} className="mt-5 inline-flex min-h-11 items-center gap-2.5 rounded-lg bg-[#f9f3ed] px-4 text-sm font-extrabold text-[#1c1716] hover:bg-[#ffd1c3]">Voir la fiche <ArrowRight size={17} /></button>
             </div>
-            <div className="absolute right-5 bottom-5 hidden sm:block"><FormatBadge format="4K UHD" /></div>
+            <div className="absolute right-5 bottom-5 hidden sm:block"><FormatBadge format={owned[0].format} /></div>
           </section>}
 
           {isLibrary && <section aria-labelledby="library-title" className="pt-7 sm:pt-8">
@@ -433,7 +424,7 @@ export default function App() {
           {modal === 'sell' && <form onSubmit={saveSale} className="grid gap-4">
             {saleLocked ? <p className="text-sm font-bold">{owned.find(movie => movie.id === saleMovieId)?.title}</p> : <label className="grid gap-1.5 text-sm font-bold">Édition<select className={field} value={saleMovieId} onChange={event => setSaleMovieId(event.target.value)} required>{unlisted.map(movie => <option key={movie.id} value={movie.id}>{movie.title} · {movie.format}</option>)}</select></label>}
             <label className="grid gap-1.5 text-sm font-bold">Prix en euros<input key={saleMovieId} name="price" type="number" className={field} min="0.01" max="9999" step="0.01" placeholder="12,00" defaultValue={sales[saleMovieId]} required /></label>
-            <p className="text-sm text-dim">L’annonce reste dans cette session. Elle n’est pas publiée.</p>
+            <p className="text-sm text-dim">L’annonce reste sur cet appareil. Elle n’est pas publiée.</p>
             <button type="submit" className={primary}>Enregistrer l’annonce</button>
           </form>}
           {active && <div className="flex flex-wrap gap-5">
@@ -442,7 +433,6 @@ export default function App() {
               <FormatBadge format={active.format} />
               <p className="mt-3 text-sm font-bold">{active.year} · {active.genre}</p>
               {active.director && <p className="mt-1 text-sm text-dim">Réalisation : {active.director}</p>}
-              {active.id === 'dune' && <p className="mt-3 text-sm leading-relaxed text-dim">Sur Arrakis, Paul Atréides rejoint Chani et les Fremen pour lutter contre ceux qui ont détruit sa famille.</p>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" aria-pressed={Boolean(active.favorite)} className={control} onClick={() => toggleFavorite(active.id)}><Heart size={16} className={active.favorite ? 'fill-flare text-flare' : ''} />{active.favorite ? 'Dans les favoris' : 'Mettre en favori'}</button>
                 {!active.wanted && <button type="button" className={control} onClick={() => openSaleEditor(active.id)}><Tag size={16} />{sales[active.id] === undefined ? 'Préparer une vente' : 'Modifier l’annonce'}</button>}
