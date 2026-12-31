@@ -1,0 +1,10 @@
+{
+  "description": "Organisez et parcourez votre collection de DVD et Blu-ray grâce à une bibliothèque numérique simple pour retrouver facilement vos films.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

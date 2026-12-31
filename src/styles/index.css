@@ -1,0 +1,19 @@
+@import './fonts.css';
+@import './tailwind.css';
+@import './theme.css';
+
+@theme {
+  --font-sans: 'Manrope', sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --color-cinema: #111113;
+  --color-panel: #151517;
+  --color-line: #2a292d;
+  --color-dim: #aaa7ad;
+  --color-flare: #ff623e;
+}
+
+@layer base {
+  body { background: #111113; color: #f8f6f4; font-family: var(--font-sans); }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 2px solid #ff9d84; outline-offset: 3px; }
+}
