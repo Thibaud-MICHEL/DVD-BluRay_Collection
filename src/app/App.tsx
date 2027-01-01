@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Disc3, Film, Grid2X2, Heart, LayoutGrid, List, Menu, Moon, Plus, Search, Shuffle, ShoppingBag, Tag, Users, X, type LucideIcon } from 'lucide-react'
 import Scanner from './Scanner'
 import Fiche from './Fiche'
+import { Ventes, BonsPlans, Activite } from './Social'
 import { save, findEdition, addPhoto } from './supabase'
 
 const formats = ['4K UHD', 'Blu-ray', 'DVD'] as const
@@ -14,7 +15,7 @@ const initial: Movie[] = []
 const pages = [
   { id: 'collection', label: 'Ma collection', icon: LayoutGrid },
   { id: 'tonight', label: 'Ce soir', icon: Moon },
-  { id: 'friends', label: 'Amis', icon: Users },
+  { id: 'friends', label: 'Activité', icon: Users },
   { id: 'sales', label: 'Ventes', icon: ShoppingBag },
   { id: 'deals', label: 'Bons plans', icon: Tag },
   { id: 'favorites', label: 'Mes favoris', icon: Heart },
@@ -347,7 +348,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
         <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-7 xl:px-9">
           <div className="flex items-center gap-2.5 text-sm font-bold"><span className="hidden text-dim sm:inline">Bibliothèque</span><span className="hidden text-dim sm:inline" aria-hidden="true">/</span>{title}</div>
           <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
-            {view !== 'tonight' && view !== 'friends' && <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel px-3 text-dim focus-within:border-flare sm:w-[245px]">
+            {view !== 'tonight' && view !== 'friends' && view !== 'sales' && view !== 'deals' && <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel px-3 text-dim focus-within:border-flare sm:w-[245px]">
               <Search size={17} className="shrink-0" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Rechercher un film…" aria-label="Rechercher un film" className="min-w-0 flex-1 text-base font-semibold text-white outline-none placeholder:text-dim focus-visible:outline-none sm:text-sm" />
             </label>}
             <button type="button" onClick={() => setModal('add')} className={`${primary} shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Ajouter un film</span><span className="min-[405px]:hidden">Ajouter</span></button>
@@ -355,37 +356,10 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
         </header>
 
         <main className="mx-auto max-w-[1660px] px-4 pt-6 pb-12 sm:px-7 xl:px-9 xl:pt-8">
-          {view === 'friends' && <Friends movies={owned} circle={circle} onUpdate={setCircle} />}
+          {view === 'friends' && <Activite />}
           {view === 'tonight' && <><Tonight movie={tonight} count={owned.length} onDraw={drawMovie} onOpen={() => tonight && setModal(tonight.id)} /><button type="button" onClick={() => navigate('friends')} className={`${control} mt-5`}><Users size={17} /> Choisir entre amis <ArrowRight size={17} /></button></>}
-          {view === 'sales' && <>
-            <PageBanner icon={ShoppingBag} eyebrow="Entre collectionneurs" title="Ventes" description="Préparez une annonce pour une édition de votre collection. Rien n’est publié et aucun paiement n’est traité dans cette démo." action={unlisted.length > 0 && <button type="button" className={primary} onClick={() => openSaleEditor()}><Plus size={18} /> Créer une annonce</button>} />
-            <section aria-labelledby="sales-title" className="mt-7">
-              <h2 id="sales-title" className="font-display text-4xl leading-none font-bold uppercase">Mes annonces</h2>
-              <p aria-live="polite" className="mt-2 mb-5 text-sm text-dim">{saleMovies.length} {saleMovies.length === 1 ? 'annonce' : 'annonces'}</p>
-              {saleMovies.length > 0 ? <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                {saleMovies.map(movie => <OfferCard key={movie.id} movie={movie} price={sales[movie.id]}>
-                  <button type="button" className={control} aria-label={`Modifier l’annonce : ${movie.title}`} onClick={() => openSaleEditor(movie.id)}>Modifier</button>
-                  <button type="button" className={control} aria-label={`Retirer l’annonce : ${movie.title}`} onClick={() => removeSale(movie)}>Retirer</button>
-                </OfferCard>)}
-              </div> : <p className="rounded-xl border border-dashed border-line bg-panel p-5 text-sm text-dim">{query.trim() ? 'Aucune annonce ne correspond à cette recherche.' : 'Vous n’avez pas encore d’annonce. Créez-en une pour préparer une vente.'}</p>}
-            </section>
-          </>}
-          {view === 'deals' && <>
-            <PageBanner icon={Tag} eyebrow="À guetter" title="Bons plans" description="Les éditions à repérer pour votre liste d’envies." />
-            <section aria-labelledby="deals-title" className="mt-7">
-              <h2 id="deals-title" className="font-display text-4xl leading-none font-bold uppercase">Affaires en cours</h2>
-              <p aria-live="polite" className="mt-2 mb-5 text-sm text-dim">{deals.length} {deals.length === 1 ? 'offre' : 'offres'}</p>
-              {deals.length > 0 ? <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                {deals.map(({ movie, price, original }) => {
-                  const existing = movies.find(item => item.id === movie.id)
-                  return <OfferCard key={movie.id} movie={movie} price={price} original={original}>
-                    {existing ? <button type="button" className={control} onClick={() => setModal(movie.id)}><ArrowRight size={17} /> {existing.wanted ? 'Dans ma liste d’envies' : 'Dans ma collection'}</button>
-                      : <button type="button" className={control} onClick={() => addDealToWishlist(movie)}><Bookmark size={17} /> Ajouter à mes envies</button>}
-                  </OfferCard>
-                })}
-              </div> : <p className="rounded-xl border border-dashed border-line bg-panel p-5 text-sm text-dim">Aucun bon plan pour le moment.</p>}
-            </section>
-          </>}
+          {view === 'sales' && <Ventes />}
+          {view === 'deals' && <BonsPlans />}
           {view === 'collection' && !query.trim() && format === 'all' && owned[0] && <section aria-labelledby="featured-title" className="relative isolate flex min-h-[320px] items-center overflow-hidden rounded-2xl border border-[#57392e] bg-[#231818] sm:min-h-[326px]">
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#141014] via-[#141014]/70 to-transparent sm:via-[#141014]/30" />
             <div className="relative w-full px-5 py-7 sm:px-9 xl:px-10">
@@ -459,7 +433,6 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
               {active.director && <p className="mt-1 text-sm text-dim">Réalisation : {active.director}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" aria-pressed={Boolean(active.favorite)} className={control} onClick={() => toggleFavorite(active.id)}><Heart size={16} className={active.favorite ? 'fill-flare text-flare' : ''} />{active.favorite ? 'Dans les favoris' : 'Mettre en favori'}</button>
-                {!active.wanted && <button type="button" className={control} onClick={() => openSaleEditor(active.id)}><Tag size={16} />{sales[active.id] === undefined ? 'Préparer une vente' : 'Modifier l’annonce'}</button>}
                 {active.wanted && <button type="button" className={primary} onClick={() => { setMovies(current => current.map(movie => movie.id === active.id ? { ...movie, wanted: false } : movie)); setNotice(`« ${active.title} » est maintenant dans votre collection.`); setModal(null); navigate('collection') }}><Plus size={17} />Passer en collection</button>}
               </div>
               <Fiche key={active.id} movie={active}

@@ -70,7 +70,7 @@ export async function addPhoto(ean: string, file: File) {
 export async function details(ean: string) {
   const uid = await userId()
   return {
-    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier').eq('user_id', uid).eq('ean', ean).maybeSingle()),
+    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier,envie,lien,etat').eq('user_id', uid).eq('ean', ean).maybeSingle()),
     average: check(await sb.rpc('notes_edition', { p_ean: ean }))[0],
     admin: check(await sb.from('profiles').select('is_admin').eq('id', uid).single()).is_admin as boolean,
   }
@@ -91,4 +91,13 @@ export async function owned(ean: string) {
   if (!row) return '❌ Non, cette édition n’est pas dans ta collection.'
   const title = row.editions.film_titre || row.editions.titre
   return row.envie ? `🔖 « ${title} » est dans ta liste d’envies.` : `✅ Oui, tu as déjà « ${title} ».`
+}
+export async function sell(ean: string, lien: string | null, etat: string | null) {
+  check(await sb.from('bibliotheque').update({ lien, etat }).eq('user_id', await userId()).eq('ean', ean))
+}
+export async function gallery(ean: string) {
+  const rows = check(await sb.from('photos').select('chemin,profiles(pseudo)').eq('ean', ean).eq('statut', 'approuvee').order('cree_le'))
+  if (!rows.length) return []
+  const signed = check(await sb.storage.from('photos').createSignedUrls(rows.map((r: any) => r.chemin), 3600))
+  return rows.map((r: any, i: number) => ({ url: signed[i].signedUrl as string, pseudo: r.profiles.pseudo as string }))
 }
