@@ -262,6 +262,12 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
     return ''
   }
 
+  useEffect(() => {
+    if (!sessionStorage.getItem('cine-scan')) return
+    sessionStorage.removeItem('cine-scan')
+    setModal('add')
+  }, [])
+
   function addScanned(movie: Movie, photo?: File) {
     setMovies(current => [movie, ...current.filter(item => item.id !== movie.id)])
     setModal(null)

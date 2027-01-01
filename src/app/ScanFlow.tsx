@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import QRCode from 'qrcode'
 import Scanner from './Scanner'
 import { findEdition, details, gallery } from './supabase'
 
@@ -10,13 +11,28 @@ const labels: Record<string, string> = { image: 'Image', son: 'Son', bonus: 'Bon
 export default function ScanFlow({ movies, onAdd }: { movies: any[]; onAdd: (movie: any, photo?: File) => void }) {
   const [result, setResult] = useState<{ ean: string; found: any; average?: any; photos: { url: string }[] }>()
 
+  const [qr, setQr] = useState('')
+  useEffect(() => {
+    // Souris précise et survol : on considère que c'est un ordinateur.
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) QRCode.toDataURL(`${location.origin}/?scan=1`, { width: 220, margin: 2 }).then(setQr)
+  }, [])
+
   async function lookup(ean: string) {
     const found = await findEdition(ean)
     const [info, photos] = found ? await Promise.all([details(ean), gallery(ean)]) : [undefined, []]
     setResult({ ean, found, average: info?.average, photos })
     return ''
   }
-  if (!result) return <div className="grid gap-3"><p className="text-dim">Scanne le code-barres ou saisis-le.</p><Scanner onCode={lookup} /></div>
+  if (!result) return <div className="grid gap-3">
+    {qr ? <div className="grid justify-items-center gap-2 text-center">
+      <p className="font-extrabold">Scanne avec ton téléphone</p>
+      <img src={qr} alt="QR code pour ouvrir le scan sur ton téléphone" width={220} height={220} className="rounded-lg bg-white" />
+      <p className="text-sm text-dim">Connecte-toi avec le même compte, ajoute tes films, puis actualise ici.</p>
+      <button type="button" className={button} onClick={() => location.reload()}>Actualiser ma collection</button>
+      <p className="text-sm text-dim">Ou saisis le code ci-dessous.</p>
+    </div> : <p className="text-dim">Scanne le code-barres ou saisis-le.</p>}
+    <Scanner onCode={lookup} />
+  </div>
 
   const { ean, found, average, photos } = result
   const mine = movies.find(item => item.id === ean)
