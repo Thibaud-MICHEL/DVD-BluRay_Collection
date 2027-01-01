@@ -80,11 +80,23 @@ export function BonsPlans() {
   </section>
 }
 
+const ago = (date: string) => {
+  const hours = Math.floor((Date.now() - new Date(date).getTime()) / 36e5)
+  return hours < 1 ? 'à l’instant' : hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} j`
+}
+const Avatar = ({ name }: { name: string }) => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-flare text-sm font-extrabold uppercase text-[#1e100c]">{name[0]}</span>
+
 export function Activite() {
+  const [open, setOpen] = useState(false)
   const { data, message, setMessage, run } = useData(async () => ({
     friends: check(await sb.rpc('amis')) as any[],
     feed: await images(check(await sb.rpc('activite'))),
   }))
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener('ajouter-ami', show)
+    return () => window.removeEventListener('ajouter-ami', show)
+  }, [])
   const follow = async (id: string) => check(await sb.from('abonnements').upsert({ suivi: id }, { onConflict: 'suiveur,suivi', ignoreDuplicates: true }))
   const drop = async (id: string) => {
     const me = (await sb.auth.getSession()).data.session!.user.id
@@ -100,22 +112,36 @@ export function Activite() {
       setMessage('Demande envoyée.')
     })
   }
-  return <section className="grid gap-4">
-    <h1 className="font-display text-4xl font-bold uppercase">Activité</h1>
-    <form onSubmit={add} className="flex max-w-md gap-2"><input name="pseudo" required placeholder="Pseudo d’un ami" className={field} /><button className={main}>Ajouter</button></form>
-    <p role="status">{message}</p>
-    {data?.friends.map(f => <div key={f.id} className="flex flex-wrap items-center gap-2">
-      <b>{f.pseudo}</b><span className="text-sm text-dim">{f.moi && f.lui ? 'ami' : f.moi ? 'en attente' : 'veut être ton ami'}</span>
-      {!f.moi && <button className={main} onClick={() => run(() => follow(f.id))}>Accepter</button>}
-      <button className={button} onClick={() => run(() => drop(f.id))}>Retirer</button>
-    </div>)}
-    {data?.feed.length === 0 && <p>Les derniers ajouts de tes amis apparaîtront ici.</p>}
-    <Membres />
-    <div className="grid max-w-xl gap-3">{data?.feed.map(a => <article key={`${a.pseudo}-${a.ean}`} className="grid grid-cols-[72px_1fr] items-center gap-3 rounded-2xl border border-line bg-panel p-3">
-      <Cover src={a.image} />
-      <div><p><b>{a.pseudo}</b> {a.envie ? 'a envie de' : 'a ajouté'} <b>{a.titre}</b></p>
-        <p className="text-sm text-dim">{a.version} · {new Date(a.ajoute_le).toLocaleDateString('fr-FR')}</p></div>
-    </article>)}</div>
+  return <section className="max-w-2xl divide-y divide-line">
+    {data?.friends.filter(f => !f.moi).map(f => <div key={f.id} className="flex items-center gap-3 py-3">
+      <Avatar name={f.pseudo} /><p className="flex-1 text-sm"><b>{f.pseudo}</b> veut être ton ami</p>
+      <button className={main} onClick={() => run(() => follow(f.id))}>Accepter</button></div>)}
+    {data?.feed.length === 0 && <p className="py-6 text-dim">Les ajouts de tes amis apparaîtront ici.</p>}
+    {data?.feed.map(a => a.envie ? <article key={`${a.pseudo}-${a.ean}`} className="flex items-center gap-3 bg-panel/60 px-2 py-3 text-sm text-dim">
+      <Avatar name={a.pseudo} /><p className="flex-1"><b className="text-[#f8f6f4]">{a.pseudo}</b> a envie de <b className="text-[#f8f6f4]">{a.titre}</b></p><time className="text-xs">{ago(a.ajoute_le)}</time>
+    </article> : <article key={`${a.pseudo}-${a.ean}`} className="flex gap-3 px-2 py-4">
+      <Avatar name={a.pseudo} />
+      <div className="w-16 shrink-0"><Cover src={a.image} /></div>
+      <div className="min-w-0 flex-1">
+        <p className="flex justify-between gap-2 text-sm text-dim"><span><b>{a.pseudo}</b> a ajouté</span><time className="text-xs">{ago(a.ajoute_le)}</time></p>
+        <h2 className="font-display text-2xl font-bold">{a.titre} <span className="text-base font-semibold text-dim">{a.annee}</span></h2>
+        <p className="text-sm text-dim">{a.version}</p>
+        {a.note && <p className="text-flare" aria-label={`${a.note} sur 5`}>{'★'.repeat(a.note)}</p>}
+        {a.avis && <p className="mt-1 whitespace-pre-line">{a.avis}</p>}
+      </div>
+    </article>)}
+    {!open && <p role="status">{message}</p>}
+    {open && <div className="fixed inset-0 z-40 grid place-items-center bg-black/80 p-4">
+      <div className="grid max-h-[85vh] w-full max-w-lg gap-3 overflow-auto rounded-2xl border border-line bg-panel p-5">
+        <form onSubmit={add} className="flex gap-2"><input name="pseudo" required autoFocus placeholder="Pseudo d’un ami" className={field} /><button className={main}>Ajouter</button></form>
+        <p role="status">{message}</p>
+        {data?.friends.map(f => <div key={f.id} className="flex items-center gap-2">
+          <b className="flex-1">{f.pseudo}</b><span className="text-sm text-dim">{f.moi && f.lui ? 'ami' : f.moi ? 'en attente' : 'à accepter'}</span>
+          <button className={button} onClick={() => run(() => drop(f.id))}>Retirer</button></div>)}
+        <Membres />
+        <button className={button} onClick={() => setOpen(false)}>Fermer</button>
+      </div>
+    </div>}
   </section>
 }
 
@@ -128,7 +154,7 @@ function Membres() {
     <p role="status">{message}</p>
     <div className="flex flex-wrap gap-2">{data?.map(m => <button key={m.id} className={button} onClick={() => open(m)}>{m.pseudo}</button>)}</div>
     {view && <><h3 className="font-extrabold">Collection de {view.pseudo} ({view.items.filter(i => !i.envie).length})</h3>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{view.items.map(i => <article key={i.ean} className={card}>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{view.items.map(i => <article key={i.ean} className={card}>
         <Cover src={i.image} /><b>{i.titre}</b><span className="text-sm text-dim">{i.version}{i.envie && ' · envie'}</span>
       </article>)}</div></>}
   </div>

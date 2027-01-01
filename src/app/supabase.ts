@@ -70,12 +70,12 @@ export async function addPhoto(ean: string, file: File) {
 export async function details(ean: string) {
   const uid = await userId()
   return {
-    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier,envie,lien,etat').eq('user_id', uid).eq('ean', ean).maybeSingle()),
+    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier,envie,lien,etat,avis').eq('user_id', uid).eq('ean', ean).maybeSingle()),
     average: check(await sb.rpc('notes_edition', { p_ean: ean }))[0],
     admin: check(await sb.from('profiles').select('is_admin').eq('id', uid).single()).is_admin as boolean,
   }
 }
-export async function rate(ean: string, column: string, note: number) {
+export async function rate(ean: string, column: string, note: number | string) {
   check(await sb.from('bibliotheque').update({ [column]: note }).eq('user_id', await userId()).eq('ean', ean))
 }
 export async function remove(ean: string) {

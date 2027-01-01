@@ -37,6 +37,14 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
         const file = event.target.files?.[0]
         if (file) attempt(async () => { await addPhoto(movie.id, file); await refresh(); setMessage(data.admin ? 'Photo publiée.' : 'Photo envoyée, en attente de validation.') })
       }} /></label>}
+    {data?.mine && !data.mine.envie && <form className="grid gap-2" onSubmit={event => {
+      event.preventDefault()
+      const avis = String(new FormData(event.currentTarget).get('avis')).trim()
+      attempt(async () => { await rate(movie.id, 'avis', avis); await refresh(); setMessage('Avis enregistré.') })
+    }}>
+      <textarea name="avis" maxLength={1000} rows={3} placeholder="Ton avis" aria-label="Ton avis" defaultValue={data.mine.avis || ''} className={`${field} py-2`} />
+      <button className={button}>Publier mon avis</button>
+    </form>}
     {data?.mine && !data.mine.envie && <details>
       <summary className="cursor-pointer text-sm font-bold">{data.mine.lien ? 'Mon annonce' : 'Mettre en vente'}</summary>
       <form className="mt-3 grid gap-2" onSubmit={event => {
