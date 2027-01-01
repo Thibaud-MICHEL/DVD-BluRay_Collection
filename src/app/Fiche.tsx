@@ -65,7 +65,6 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
       <form onSubmit={submit} className="mt-3 grid gap-2">
         <input name="title" required defaultValue={movie.title} aria-label="Titre" className={field} />
         <input name="year" type="number" defaultValue={movie.year || ''} aria-label="Année" className={field} />
-        <input name="genre" defaultValue={movie.genre} aria-label="Genre" className={field} />
         <input name="director" defaultValue={movie.director} aria-label="Réalisation" className={field} />
         <select name="format" defaultValue={movie.format} aria-label="Format" className={field}><option>4K UHD</option><option>Blu-ray</option><option>DVD</option></select>
         <button className={button}>Enregistrer</button>

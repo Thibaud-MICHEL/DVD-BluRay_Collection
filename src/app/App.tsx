@@ -436,7 +436,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             <div className="aspect-[2/3] w-[105px] shrink-0 overflow-hidden rounded-lg sm:w-36"><Poster movie={active} /></div>
             <div className="min-w-[150px] flex-1">
               <FormatBadge format={active.format} />
-              <p className="mt-3 text-sm font-bold">{active.year} · {active.genre}</p>
+              <p className="mt-3 text-sm font-bold">{[active.year || '', active.genre].filter(Boolean).join(' · ')}</p>
               {active.director && <p className="mt-1 text-sm text-dim">Réalisation : {active.director}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" aria-pressed={Boolean(active.favorite)} className={control} onClick={() => toggleFavorite(active.id)}><Heart size={16} className={active.favorite ? 'fill-flare text-flare' : ''} />{active.favorite ? 'Dans les favoris' : 'Mettre en favori'}</button>
