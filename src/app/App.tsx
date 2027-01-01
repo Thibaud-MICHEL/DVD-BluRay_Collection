@@ -432,9 +432,9 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             <p className="text-sm text-dim">L’annonce reste sur cet appareil. Elle n’est pas publiée.</p>
             <button type="submit" className={primary}>Enregistrer l’annonce</button>
           </form>}
-          {active && <div className="flex flex-wrap gap-5">
-            <div className="aspect-[2/3] w-[105px] shrink-0 overflow-hidden rounded-lg sm:w-36"><Poster movie={active} /></div>
-            <div className="min-w-[150px] flex-1">
+          {active && <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)] md:gap-x-8">
+            <div className="aspect-[2/3] w-full overflow-hidden rounded-lg md:sticky md:top-4 md:row-span-2"><Poster movie={active} /></div>
+            <div className="min-w-0">
               <FormatBadge format={active.format} />
               <p className="mt-3 text-sm font-bold">{[active.year || '', active.genre].filter(Boolean).join(' · ')}</p>
               {active.director && <p className="mt-1 text-sm text-dim">Réalisation : {active.director}</p>}
@@ -442,6 +442,8 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
                 <button type="button" aria-pressed={Boolean(active.favorite)} className={control} onClick={() => toggleFavorite(active.id)}><Heart size={16} className={active.favorite ? 'fill-flare text-flare' : ''} />{active.favorite ? 'Dans les favoris' : 'Mettre en favori'}</button>
                 {active.wanted && <button type="button" className={primary} onClick={() => { setMovies(current => current.map(movie => movie.id === active.id ? { ...movie, wanted: false } : movie)); setNotice(`« ${active.title} » est maintenant dans votre collection.`); setModal(null); navigate('collection') }}><Plus size={17} />Passer en collection</button>}
               </div>
+            </div>
+            <div className="col-span-2 md:col-span-1 md:col-start-2">
               <Fiche key={active.id} movie={active}
                 onRemove={() => { setMovies(current => current.filter(item => item.id !== active.id)); setModal(null) }}
                 onChange={next => setMovies(current => current.map(item => item.id === next.id ? next : item))} />

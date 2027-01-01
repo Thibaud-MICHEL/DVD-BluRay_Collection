@@ -101,3 +101,10 @@ export async function gallery(ean: string) {
   const signed = check(await sb.storage.from('photos').createSignedUrls(rows.map((r: any) => r.chemin), 3600))
   return rows.map((r: any, i: number) => ({ url: signed[i].signedUrl as string, pseudo: r.profiles.pseudo as string }))
 }
+export async function destroy(ean: string) {
+  const photos = check(await sb.from('photos').select('chemin').eq('ean', ean))
+  if (photos.length) check(await sb.storage.from('photos').remove(photos.map((p: any) => p.chemin)))
+  const gone = check(await sb.from('editions').delete().eq('ean', ean).select('ean'))
+  if (!gone.length) throw new Error('Suppression refusée.')
+  known.delete(ean)
+}
