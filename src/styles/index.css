@@ -17,3 +17,8 @@
   button:not(:disabled), select { cursor: pointer; }
   :focus-visible { outline: 2px solid #ff9d84; outline-offset: 3px; }
 }
+
+/* Mode clair : couleurs inversées, photos et caméra préservées. */
+html.light { background: #eeeeec; }
+html.light body { min-height: 100vh; }
+html.light, html.light dialog, html.light img, html.light video { filter: invert(1) hue-rotate(180deg); }

@@ -37,25 +37,7 @@ export default function Gate() {
     setMessage(error?.message ?? '')
   }
 
-  if (uid && movies) return <>
-    <App key={uid} initialMovies={movies} />
-    <div className="fixed right-3 bottom-3 z-30 flex gap-2 text-xs font-bold">
-      {admin && <button type="button" onClick={() => setPanel('admin')} className="rounded-full border border-flare bg-panel px-3 py-2">À valider</button>}
-      <button type="button" onClick={() => setPanel('check')} className="rounded-full bg-flare px-3 py-2 text-[#1e100c]">Je l’ai déjà ?</button>
-      <button type="button" onClick={() => setPanel('install')} className="rounded-full border border-line bg-panel px-3 py-2">Installer</button>
-      <button type="button" onClick={() => sb.auth.signOut()} className="rounded-full border border-line bg-panel px-3 py-2">Déconnexion</button>
-    </div>
-    {panel && <div className="fixed inset-0 z-40 grid place-items-center overflow-auto bg-black/80 p-4">
-      <div className="grid w-full max-w-sm gap-3 rounded-2xl border border-line bg-panel p-5">
-        {panel === 'admin' ? <div className="max-h-[70vh] overflow-auto"><Validation /></div> : panel === 'check' ? <><h2 className="font-extrabold">Je l’ai déjà ?</h2><Scanner onCode={owned} /></> : <>
-          <h2 className="font-extrabold">Mettre le site sur ton téléphone</h2>
-          <p><b>iPhone (Safari)</b> : bouton Partager, puis « Sur l’écran d’accueil », puis « Ajouter ».</p>
-          <p><b>Android (Chrome)</b> : menu ⋮, puis « Ajouter à l’écran d’accueil », puis « Ajouter » ou « Installer ».</p>
-        </>}
-        <button type="button" onClick={() => setPanel(null)} className="min-h-11 rounded-lg border border-line">Fermer</button>
-      </div>
-    </div>}
-  </>
+  if (uid && movies) return <App key={uid} initialMovies={movies} />
   if (uid !== null) return <main className="grid min-h-full place-items-center p-6"><p>{message || 'Chargement…'}</p></main>
   return <main className="grid min-h-full place-items-center bg-[radial-gradient(ellipse_at_top,#4a1f16,transparent_60%)] p-5">
     <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-line bg-panel shadow-2xl md:grid-cols-2">

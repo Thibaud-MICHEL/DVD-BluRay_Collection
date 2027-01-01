@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Disc3, Film, Grid2X2, Heart, LayoutGrid, List, Menu, Moon, Plus, Search, Shuffle, ShoppingBag, Tag, Users, X, type LucideIcon } from 'lucide-react'
 import Scanner from './Scanner'
 import Fiche from './Fiche'
+import ScanFlow from './ScanFlow'
+import UserMenu from './Menu'
 import { Ventes, BonsPlans, Activite } from './Social'
 import { save, findEdition, addPhoto } from './supabase'
 
@@ -260,6 +262,15 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
     return ''
   }
 
+  function addScanned(movie: Movie, photo?: File) {
+    setMovies(current => [movie, ...current.filter(item => item.id !== movie.id)])
+    setModal(null)
+    setNotice(`« ${movie.title} » ajouté.`)
+    if (photo) save([movie]).then(() => addPhoto(movie.id, photo))
+      .then(poster => setMovies(current => current.map(item => item.id === movie.id ? { ...item, poster } : item)))
+      .catch(error => setNotice(`Erreur : ${error.message}`))
+  }
+
   function navigate(next: View, nextFormat: Format | 'all' = 'all') {
     if (next === 'tonight' && !tonight) drawMovie()
     if (menuOpen && mobileMenu.current?.getClientRects().length) mobileMenu.current.focus()
@@ -351,8 +362,11 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             {view !== 'tonight' && view !== 'friends' && view !== 'sales' && view !== 'deals' && <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel px-3 text-dim focus-within:border-flare sm:w-[245px]">
               <Search size={17} className="shrink-0" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Rechercher un film…" aria-label="Rechercher un film" className="min-w-0 flex-1 text-base font-semibold text-white outline-none placeholder:text-dim focus-visible:outline-none sm:text-sm" />
             </label>}
-            {view === 'collection' && <button type="button" onClick={() => setModal('add')} className={`${primary} ml-auto shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Ajouter un film</span><span className="min-[405px]:hidden">Ajouter</span></button>}
-            {view === 'friends' && <button type="button" onClick={() => window.dispatchEvent(new Event('ajouter-ami'))} className={`${primary} ml-auto shrink-0`}><Plus size={18} />Ajouter un ami</button>}
+            <div className="ml-auto flex items-center gap-2">
+            {view === 'collection' && <button type="button" onClick={() => setModal('add')} className={`${primary} shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Scanner un film</span><span className="min-[405px]:hidden">Scanner</span></button>}
+            {view === 'friends' && <button type="button" onClick={() => window.dispatchEvent(new Event('ajouter-ami'))} className={`${primary} shrink-0`}><Plus size={18} />Ajouter un ami</button>}
+              <UserMenu />
+            </div>
           </div>
         </header>
 
@@ -402,24 +416,10 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
       <dialog ref={dialog} aria-labelledby="dialog-title" onClose={() => setModal(null)} onClick={event => { if (event.target === event.currentTarget) setModal(null) }} className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-auto rounded-2xl border border-line bg-panel p-0 text-[#faf8f6] backdrop:bg-black/75">
         <div className="p-5 sm:p-6">
           <div className="mb-5 flex items-start justify-between gap-3">
-            <h2 id="dialog-title" className="min-w-0 pt-1 font-display text-4xl leading-none font-bold wrap-anywhere uppercase">{modal === 'add' ? 'Ajouter un film' : modal === 'sell' ? 'Préparer une vente' : active?.title}</h2>
+            <h2 id="dialog-title" className="min-w-0 pt-1 font-display text-4xl leading-none font-bold wrap-anywhere uppercase">{modal === 'add' ? 'Scanner un film' : modal === 'sell' ? 'Préparer une vente' : active?.title}</h2>
             <button ref={closeDialog} type="button" aria-label="Fermer" onClick={() => setModal(null)} className={`${control} size-11 shrink-0 px-0`}><X size={20} /></button>
           </div>
-          {modal === 'add' && <form onSubmit={addMovie} className="grid gap-4">
-            <Scanner onCode={addByCode} />
-            <label className="grid gap-1.5 text-sm font-bold">Photo du coffret (facultatif)<input type="file" name="photo" accept="image/*" /></label>
-            <label className="grid gap-1.5 text-sm font-bold">Titre<input name="title" className={field} required pattern=".*\S.*" maxLength={100} placeholder="Ex. Le Samouraï" /></label>
-            <div className="grid gap-3 min-[380px]:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-bold">Année<input name="year" type="number" min={1888} max={new Date().getFullYear() + 5} className={field} required placeholder="1967" /></label>
-              <label className="grid gap-1.5 text-sm font-bold">Format<select name="format" className={field}>{formats.map(item => <option key={item}>{item}</option>)}</select></label>
-            </div>
-            <div className="grid gap-3 min-[380px]:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-bold">Réalisation<input name="director" className={field} maxLength={90} placeholder="Facultatif" /></label>
-              <label className="grid gap-1.5 text-sm font-bold">Genre<select name="genre" className={field}>{['Non renseigné', 'Action', 'Animation', 'Biographie', 'Comédie', 'Drame', 'Horreur', 'Science-fiction', 'Thriller'].map(item => <option key={item}>{item}</option>)}</select></label>
-            </div>
-            <label className="grid gap-1.5 text-sm font-bold">Ajouter à<select name="destination" className={field} defaultValue={view === 'wishlist' ? 'wishlist' : 'collection'}><option value="collection">Ma collection</option><option value="wishlist">Liste d’envies</option></select></label>
-            <button className={`${primary} mt-1`} type="submit"><Plus size={18} />Ajouter le film</button>
-          </form>}
+          {modal === 'add' && <ScanFlow movies={movies} onAdd={addScanned} />}
           {modal === 'sell' && <form onSubmit={saveSale} className="grid gap-4">
             {saleLocked ? <p className="text-sm font-bold">{owned.find(movie => movie.id === saleMovieId)?.title}</p> : <label className="grid gap-1.5 text-sm font-bold">Édition<select className={field} value={saleMovieId} onChange={event => setSaleMovieId(event.target.value)} required>{unlisted.map(movie => <option key={movie.id} value={movie.id}>{movie.title} · {movie.format}</option>)}</select></label>}
             <label className="grid gap-1.5 text-sm font-bold">Prix en euros<input key={saleMovieId} name="price" type="number" className={field} min="0.01" max="9999" step="0.01" placeholder="12,00" defaultValue={sales[saleMovieId]} required /></label>
