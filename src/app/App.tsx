@@ -351,7 +351,8 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             {view !== 'tonight' && view !== 'friends' && view !== 'sales' && view !== 'deals' && <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-panel px-3 text-dim focus-within:border-flare sm:w-[245px]">
               <Search size={17} className="shrink-0" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Rechercher un film…" aria-label="Rechercher un film" className="min-w-0 flex-1 text-base font-semibold text-white outline-none placeholder:text-dim focus-visible:outline-none sm:text-sm" />
             </label>}
-            <button type="button" onClick={() => setModal('add')} className={`${primary} shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Ajouter un film</span><span className="min-[405px]:hidden">Ajouter</span></button>
+            {view === 'collection' && <button type="button" onClick={() => setModal('add')} className={`${primary} ml-auto shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Ajouter un film</span><span className="min-[405px]:hidden">Ajouter</span></button>}
+            {view === 'friends' && <button type="button" onClick={() => document.querySelector<HTMLInputElement>('input[name="pseudo"]')?.focus()} className={`${primary} ml-auto shrink-0`}><Plus size={18} />Ajouter un ami</button>}
           </div>
         </header>
 
