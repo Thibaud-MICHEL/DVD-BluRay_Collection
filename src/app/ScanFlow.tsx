@@ -47,16 +47,15 @@ export default function ScanFlow({ movies, onAdd }: { movies: any[]; onAdd: (mov
     setResult({ ean, found, average: info?.average, photos })
     return ''
   }
-  if (!result) return <div className="scan-page mx-auto grid w-full max-w-3xl gap-6 md:items-start">
-    <div className={`grid gap-6 ${qr ? 'md:grid-cols-2' : 'mx-auto w-full max-w-md'}`}>
-      <section className={card}><h3 className={heading}>Scanner ou saisir</h3><p className="text-sm text-dim">Le code-barres est au dos du boîtier.</p><Scanner onCode={lookup} /></section>
-      {qr && <section className={`${card} justify-items-center text-center`}>
-        <h3 className={heading}>Avec ton téléphone</h3>
-        <img src={qr} alt="QR code pour ouvrir le scan sur ton téléphone" width={200} height={200} className="rounded-xl bg-white" />
-        <p className="text-sm text-dim">Scanne ce code, connecte-toi avec le même compte, puis actualise.</p>
-        <button type="button" className={button} onClick={() => location.reload()}>Actualiser ma collection</button>
-      </section>}
-    </div>
+  if (!result) return <div className="grid gap-3">
+    {qr ? <div className="grid justify-items-center gap-2 text-center">
+      <p className="font-extrabold">Scanne avec ton téléphone</p>
+      <img src={qr} alt="QR code pour ouvrir le scan sur ton téléphone" width={220} height={220} className="rounded-lg bg-white" />
+      <p className="text-sm text-dim">Connecte-toi avec le même compte, ajoute tes films, puis actualise ici.</p>
+      <button type="button" className={button} onClick={() => location.reload()}>Actualiser ma collection</button>
+      <p className="text-sm text-dim">Ou saisis le code ci-dessous.</p>
+    </div> : <p className="text-dim">Scanne le code-barres ou saisis-le.</p>}
+    <Scanner onCode={lookup} />
   </div>
 
   const { ean, found, average, photos } = result
@@ -71,7 +70,7 @@ export default function ScanFlow({ movies, onAdd }: { movies: any[]; onAdd: (mov
       format: text('format'), wanted: text('destination') === 'Mes envies' }, photo.size ? photo : undefined)
   }
 
-  return <div className="scan-page mx-auto grid w-full max-w-xl gap-4">
+  return <div className="fiche-page mx-auto grid w-full max-w-2xl gap-4">
     {found ? <>
       <div className="flex gap-4">
         {cover && <img src={cover} alt="" className="aspect-[2/3] w-32 shrink-0 rounded-lg object-cover" />}
@@ -83,6 +82,7 @@ export default function ScanFlow({ movies, onAdd }: { movies: any[]; onAdd: (mov
           {Object.entries(labels).map(([key, label]) => average?.[key] && <p key={key} className="text-sm">{label} : <b>{average[key]}/5</b></p>)}
         </div>
       </div>
+      {photos.length > 1 && <div className="flex gap-2 overflow-x-auto">{photos.map(p => <img key={p.url} src={p.url} alt="Photo du coffret" className="aspect-[2/3] w-24 shrink-0 rounded-lg object-cover" />)}</div>}
       <p className="font-extrabold">{!mine ? '❌ Pas encore dans ta collection' : mine.wanted ? '🔖 Dans ta liste d’envies' : '✅ Dans ta collection'}</p>
       {(!mine || mine.wanted) && <button type="button" className={main} onClick={() => onAdd({ ...found, favorite: mine?.favorite, wanted: false })}>Ajouter à ma collection</button>}
       {!mine && <button type="button" className={button} onClick={() => onAdd({ ...found, wanted: true })}>Ajouter à mes envies</button>}

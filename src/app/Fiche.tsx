@@ -20,7 +20,7 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
     attempt(async () => { await correct(next); onChange(next); setMessage('Fiche corrigée.') })
   }
 
-  return <div className="mt-5 grid gap-3 border-t border-line pt-4">
+  return <div className="fiche-page mt-5 grid gap-3 border-t border-line pt-4">
     {data?.mine && <>
       <h3 className="font-extrabold">Note de l’édition</h3>
       {criteria.map(([key, label]) => <div key={key} className="flex flex-wrap items-center gap-1">
