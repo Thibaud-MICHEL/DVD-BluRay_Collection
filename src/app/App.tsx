@@ -379,6 +379,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             <div className="ml-auto flex items-center gap-2">
             {view === 'collection' && <button type="button" onClick={() => setModal('add')} className={`${primary} shrink-0`}><Plus size={18} /><span className="hidden min-[405px]:inline">Scanner un film</span><span className="min-[405px]:hidden">Scanner</span></button>}
             {view === 'friends' && <button type="button" onClick={() => window.dispatchEvent(new Event('ajouter-ami'))} className={`${primary} shrink-0`}><Plus size={18} />Ajouter un ami</button>}
+              {view === 'sales' && <button type="button" onClick={() => window.dispatchEvent(new Event('creer-annonce'))} className={`${primary} shrink-0`}><Plus size={18} />Créer une annonce</button>}
               <UserMenu />
             </div>
           </div>

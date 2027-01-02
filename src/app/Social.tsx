@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { sb, destroy, gallery } from './supabase'
+import { sb, destroy, gallery, sell } from './supabase'
 
 const field = 'min-h-11 w-full rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
@@ -28,17 +28,72 @@ function useData<T>(query: () => Promise<T>) {
 }
 
 export function Ventes() {
-  const { data, message } = useData<any[]>(async () => images(check(await sb.rpc('ventes'))))
+  const [query, setQuery] = useState('')
+  const { data, message, run } = useData<any[]>(async () => images(check(await sb.rpc('ventes'))))
+  const words = query.trim().toLowerCase()
+  const shown = data?.filter(v => `${v.titre} ${v.description} ${v.pseudo}`.toLowerCase().includes(words))
   return <section className="grid gap-4">
     <h1 className="font-display text-4xl font-bold uppercase">Ventes</h1>
-    <p className="text-dim">La vente se fait sur le site lié. Pour vendre, ouvre un film de ta collection.</p>
+    <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher une annonce : titre, vendeur…" aria-label="Rechercher une annonce" className={`${field} max-w-md`} />
+    <p className="text-dim">La vente se fait sur le site lié.</p>
     <p role="status">{message}</p>
-    {data?.length === 0 && <p>Aucune annonce pour le moment.</p>}
-    <div className={grid}>{data?.map((v, i) => <article key={i} className={card}>
+    {shown?.length === 0 && <p>{words ? 'Aucune annonce trouvée.' : 'Aucune annonce pour le moment.'}</p>}
+    <div className={grid}>{shown?.map((v, i) => <article key={`${v.lien}-${i}`} className={card}>
       <Cover src={v.image} /><h2 className="font-extrabold">{v.titre}</h2><p>{v.description}</p>
       <p className="text-sm text-dim">Vendeur : {v.pseudo}</p><Link href={v.lien}>Voir l’annonce</Link>
     </article>)}</div>
+    <Annonce onChange={() => run()} />
   </section>
+}
+
+// Fenêtre « Créer une annonce » : uniquement les films de sa collection.
+function Annonce({ onChange }: { onChange: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [chosen, setChosen] = useState<any>()
+  const { data, message, setMessage, run } = useData<any[]>(async () => {
+    const uid = (await sb.auth.getSession()).data.session!.user.id
+    const rows = check(await sb.from('bibliotheque').select('ean,lien,etat,editions(titre,film_titre,version)').eq('user_id', uid).eq('envie', false))
+    return rows.map((r: any) => ({ ...r, titre: r.editions.film_titre || r.editions.titre, version: r.editions.version }))
+  })
+  useEffect(() => {
+    const show = () => { setOpen(true); setChosen(undefined); setQuery(''); setMessage(''); run() }
+    window.addEventListener('creer-annonce', show)
+    return () => window.removeEventListener('creer-annonce', show)
+  }, [])
+  if (!open) return null
+  const publish = (lien: string | null, etat: string | null, done: string) => run(async () => {
+    await sell(chosen.ean, lien, etat)
+    setChosen(undefined); setMessage(done); onChange()
+  })
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const lien = String(form.get('lien')).trim()
+    if (!/^https:\/\/(www\.)?(vinted\.(fr|be)|leboncoin\.fr|ebay\.(fr|be|com))\//.test(lien)) return setMessage('Colle un lien Vinted, Leboncoin ou eBay.')
+    publish(lien, String(form.get('etat')), 'Annonce publiée.')
+  }
+  const list = data?.filter(m => `${m.titre} ${m.version} ${m.ean}`.toLowerCase().includes(query.trim().toLowerCase()))
+  return <div className="fixed inset-0 z-40 grid place-items-center bg-black/80 p-4">
+    <div className="grid max-h-[85vh] w-full max-w-lg content-start gap-3 overflow-auto rounded-2xl border border-line bg-panel p-5">
+      <h2 className="text-xl font-extrabold">Créer une annonce</h2>
+      {chosen ? <form key={chosen.ean} onSubmit={submit} className="grid gap-2">
+        <p><b>{chosen.titre}</b> <span className="text-sm text-dim">{chosen.version}</span></p>
+        <input name="lien" type="url" required placeholder="Lien de l’annonce" aria-label="Lien de l’annonce" defaultValue={chosen.lien || ''} className={field} />
+        <input name="etat" maxLength={500} placeholder="Description : prix, état, contenu" aria-label="Description" defaultValue={chosen.etat || ''} className={field} />
+        <button className={main}>Publier</button>
+        {chosen.lien && <button type="button" className={button} onClick={() => publish(null, null, 'Annonce retirée.')}>Retirer l’annonce</button>}
+        <button type="button" className="text-sm underline" onClick={() => setChosen(undefined)}>Choisir un autre film</button>
+      </form> : <>
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher dans ma collection" aria-label="Rechercher dans ma collection" className={field} />
+        {list?.length === 0 && <p>Aucun film trouvé dans ta collection.</p>}
+        {list?.map(m => <button type="button" key={m.ean} className={`${button} py-2 text-left`} onClick={() => { setChosen(m); setMessage('') }}>
+          {m.titre} <span className="font-normal text-dim">{m.version}{m.lien && ' · annonce en ligne'}</span></button>)}
+      </>}
+      <p role="status">{message}</p>
+      <button type="button" className={button} onClick={() => setOpen(false)}>Fermer</button>
+    </div>
+  </div>
 }
 
 export function BonsPlans() {

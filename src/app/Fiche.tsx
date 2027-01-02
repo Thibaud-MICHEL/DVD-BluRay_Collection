@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Criteres } from './Notes'
-import { details, rate, remove, correct, sell, destroy } from './supabase'
+import { details, rate, remove, correct, destroy } from './supabase'
 
 const field = 'min-h-11 rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
@@ -29,21 +29,6 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
       <textarea name="avis" maxLength={1000} rows={3} placeholder="Ton avis" aria-label="Ton avis" defaultValue={data.mine.avis || ''} className={`${field} py-2`} />
       <button className={button}>Publier mon avis</button>
     </form></>}
-    {data?.mine && !data.mine.envie && <details>
-      <summary className="cursor-pointer text-sm font-bold">{data.mine.lien ? 'Mon annonce' : 'Mettre en vente'}</summary>
-      <form className="mt-3 grid gap-2" onSubmit={event => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const lien = String(form.get('lien')).trim()
-        if (!/^https:\/\/(www\.)?(vinted\.(fr|be)|leboncoin\.fr|ebay\.(fr|be|com))\//.test(lien)) return setMessage('Colle un lien Vinted, Leboncoin ou eBay.')
-        attempt(async () => { await sell(movie.id, lien, String(form.get('etat'))); await refresh(); setMessage('Annonce publiée.') })
-      }}>
-        <input name="lien" type="url" required placeholder="Lien de l’annonce" defaultValue={data.mine.lien || ''} className={field} />
-        <input name="etat" maxLength={500} placeholder="Description : prix, état, contenu" defaultValue={data.mine.etat || ''} className={field} />
-        <button className={button}>Enregistrer l’annonce</button>
-        {data.mine.lien && <button type="button" className={button} onClick={() => attempt(async () => { await sell(movie.id, null, null); await refresh(); setMessage('Annonce retirée.') })}>Retirer l’annonce</button>}
-      </form>
-    </details>}
     {data?.admin && <details>
       <summary className="cursor-pointer text-sm font-bold">Corriger ou supprimer la fiche (admin)</summary>
       <form onSubmit={submit} className="mt-3 grid gap-2">
