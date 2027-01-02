@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Criteres } from './Notes'
-import { details, rate, remove, correct, destroy } from './supabase'
+import { details, rate, remove } from './supabase'
 
 const field = 'min-h-11 rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
@@ -12,12 +12,6 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
   const attempt = (action: () => Promise<unknown>) => action().catch(error => setMessage(error.message))
   useEffect(() => { attempt(refresh) }, [movie.id])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
-    const next = { ...movie, ...form, year: Number(form.year) }
-    attempt(async () => { await correct(next); onChange(next); setMessage('Fiche corrigée.') })
-  }
 
   return <div className="fiche-page mt-5 grid gap-3 border-t border-line pt-4">
     <Criteres movie={movie} />
@@ -29,17 +23,6 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
       <textarea name="avis" maxLength={1000} rows={3} placeholder="Ton avis" aria-label="Ton avis" defaultValue={data.mine.avis || ''} className={`${field} py-2`} />
       <button className={button}>Publier mon avis</button>
     </form></>}
-    {data?.admin && <details>
-      <summary className="cursor-pointer text-sm font-bold">Corriger ou supprimer la fiche (admin)</summary>
-      <form onSubmit={submit} className="mt-3 grid gap-2">
-        <input name="title" required defaultValue={movie.title} aria-label="Titre" className={field} />
-        <input name="year" type="number" defaultValue={movie.year || ''} aria-label="Année" className={field} />
-        <input name="director" defaultValue={movie.director} aria-label="Réalisation" className={field} />
-        <input name="version" defaultValue={movie.version} aria-label="Version" className={field} />
-        <button className={button}>Enregistrer</button>
-      </form>
-      <button type="button" className={`${button} mt-3 w-full border-flare text-flare`} onClick={() => confirm('Supprimer cette fiche et ses photos pour TOUS les membres ?') && attempt(async () => { await destroy(movie.id); onRemove() })}>Supprimer la fiche pour tout le monde</button>
-    </details>}
     <button type="button" className={button} onClick={() => confirm('Retirer ce film de ta collection ?') && attempt(async () => { await remove(movie.id); onRemove() })}>Retirer de ma collection</button>
     <p role="status" className="text-sm">{message}</p>
   </div>
