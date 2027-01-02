@@ -117,3 +117,12 @@ export async function destroy(ean: string) {
   known.delete(ean)
   window.dispatchEvent(new CustomEvent('fiche-supprimee', { detail: ean }))
 }
+export async function showcase() {
+  const rows = check(await sb.from('bibliotheque').select('ean,vitrine').eq('user_id', await userId()).not('vitrine', 'is', null))
+  return Object.fromEntries(rows.map((r: any) => [r.vitrine, r.ean])) as Record<number, string>
+}
+export async function setShowcase(slot: number, ean: string | null) {
+  const uid = await userId()
+  check(await sb.from('bibliotheque').update({ vitrine: null }).eq('user_id', uid).eq('vitrine', slot))
+  if (ean) check(await sb.from('bibliotheque').update({ vitrine: slot }).eq('user_id', uid).eq('ean', ean))
+}

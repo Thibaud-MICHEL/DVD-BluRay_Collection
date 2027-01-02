@@ -3,6 +3,7 @@ import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Di
 import Scanner from './Scanner'
 import Fiche from './Fiche'
 import Photos from './Photos'
+import Vitrine from './Vitrine'
 import { General } from './Notes'
 import ScanFlow from './ScanFlow'
 import UserMenu from './Menu'
@@ -390,16 +391,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
           {view === 'tonight' && <><Tonight movie={tonight} count={owned.length} onDraw={drawMovie} onOpen={() => tonight && setModal(tonight.id)} /><button type="button" onClick={() => navigate('friends')} className={`${control} mt-5`}><Users size={17} /> Choisir entre amis <ArrowRight size={17} /></button></>}
           {view === 'sales' && <Ventes />}
           {view === 'deals' && <BonsPlans />}
-          {view === 'collection' && !query.trim() && format === 'all' && owned[0] && <section aria-labelledby="featured-title" className="relative isolate flex min-h-[320px] items-center overflow-hidden rounded-2xl border border-[#57392e] bg-[#231818] sm:min-h-[326px]">
-            <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#141014] via-[#141014]/70 to-transparent sm:via-[#141014]/30" />
-            <div className="relative w-full px-5 py-7 sm:px-9 xl:px-10">
-              <p className="mb-3 inline-flex items-center gap-2.5 rounded-full border border-[#a65c49] bg-[#392420] px-3 py-1 text-xs font-extrabold tracking-[.15em] text-[#ffaf9b] uppercase"><span className="size-1.5 rounded-full bg-flare" />À la une</p>
-              <h1 id="featured-title" className="max-w-[630px] font-display text-[clamp(2.55rem,5vw,5rem)] leading-[.88] font-bold tracking-[-.01em] uppercase">{owned[0].title}</h1>
-              <p className="mt-4 flex flex-wrap items-center gap-2.5 text-sm font-bold text-[#e5d8d5]">{[owned[0].year, owned[0].genre, owned[0].director].filter(Boolean).join(' · ')}</p>
-              <button type="button" onClick={() => setModal(owned[0].id)} className="mt-5 inline-flex min-h-11 items-center gap-2.5 rounded-lg bg-[#f9f3ed] px-4 text-sm font-extrabold text-[#1c1716] hover:bg-[#ffd1c3]">Voir la fiche <ArrowRight size={17} /></button>
-            </div>
-            <div className="absolute right-5 bottom-5 hidden sm:block"><FormatBadge format={owned[0].format} /></div>
-          </section>}
+          {view === 'collection' && !query.trim() && format === 'all' && <Vitrine movies={owned} onOpen={setModal} />}
 
           {isLibrary && <section aria-labelledby="library-title" className="pt-7 sm:pt-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
