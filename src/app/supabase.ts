@@ -115,4 +115,5 @@ export async function destroy(ean: string) {
   const gone = check(await sb.from('editions').delete().eq('ean', ean).select('ean'))
   if (!gone.length) throw new Error('Suppression refusée.')
   known.delete(ean)
+  window.dispatchEvent(new CustomEvent('fiche-supprimee', { detail: ean }))
 }

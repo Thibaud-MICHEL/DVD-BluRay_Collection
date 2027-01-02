@@ -269,6 +269,12 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
     setModal('add')
   }, [])
 
+  useEffect(() => {
+    const drop = (event: Event) => setMovies(current => current.filter(item => item.id !== (event as CustomEvent).detail))
+    window.addEventListener('fiche-supprimee', drop)
+    return () => window.removeEventListener('fiche-supprimee', drop)
+  }, [])
+
   function addScanned(movie: Movie, photo?: File) {
     setMovies(current => [movie, ...current.filter(item => item.id !== movie.id)])
     setModal(null)

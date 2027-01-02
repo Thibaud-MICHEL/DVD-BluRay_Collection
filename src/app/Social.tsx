@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { sb } from './supabase'
+import { sb, destroy } from './supabase'
 
 const field = 'min-h-11 w-full rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
@@ -176,7 +176,7 @@ export function Validation() {
     }}>
       <input name="titre" required defaultValue={e.titre} className={field} /><span className="text-xs text-dim">{e.ean}</span>
       <button className={main}>Valider</button>
-      <button type="button" className={button} onClick={() => confirm('Supprimer cette fiche pour tout le monde ?') && run(async () => check(await sb.from('editions').delete().eq('ean', e.ean)))}>Supprimer</button>
+      <button type="button" className={button} onClick={() => confirm('Supprimer cette fiche pour tout le monde ?') && run(() => destroy(e.ean))}>Supprimer</button>
     </form>)}
     <h2 className="text-xl font-extrabold">Photos à valider ({data?.photos.length ?? 0})</h2>
     {data?.photos.map(p => <article key={p.id} className={card}>
@@ -184,5 +184,21 @@ export function Validation() {
       <button className={main} onClick={() => decide(p.id, 'approuvee')}>Publier</button>
       <button className={button} onClick={() => decide(p.id, 'refusee')}>Refuser</button>
     </article>)}
+  </div>
+}
+
+export function Catalogue() {
+  const [query, setQuery] = useState('')
+  const { data, message, run } = useData<any[]>(async () => check(await sb.from('editions').select('ean,titre').eq('valide', true).order('titre').limit(1000)))
+  const shown = data?.filter(e => `${e.titre} ${e.ean}`.toLowerCase().includes(query.trim().toLowerCase()))
+  return <div className="grid gap-3">
+    <h2 className="text-xl font-extrabold">Fiches publiées ({data?.length ?? 0})</h2>
+    <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Titre ou code-barres" aria-label="Rechercher une fiche" className={field} />
+    <p role="status">{message}</p>
+    {shown?.length === 0 && <p>Aucune fiche trouvée.</p>}
+    {shown?.map(e => <div key={e.ean} className="flex items-center gap-2 border-b border-line pb-2">
+      <p className="min-w-0 flex-1"><b>{e.titre}</b><br /><span className="text-xs text-dim">{e.ean}</span></p>
+      <button type="button" className={`${button} text-flare`} onClick={() => confirm(`Supprimer « ${e.titre} » et ses photos pour TOUS les membres ?`) && run(() => destroy(e.ean))}>Supprimer</button>
+    </div>)}
   </div>
 }
