@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { sb, destroy } from './supabase'
+import { sb, destroy, gallery } from './supabase'
 
 const field = 'min-h-11 w-full rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
@@ -189,8 +189,10 @@ export function Validation() {
 
 export function Catalogue() {
   const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState('')
   const { data, message, run } = useData<any[]>(async () => check(await sb.from('editions').select('ean,titre').eq('valide', true).order('titre').limit(1000)))
   const shown = data?.filter(e => `${e.titre} ${e.ean}`.toLowerCase().includes(query.trim().toLowerCase()))
+  if (editing) return <Editeur ean={editing} onBack={() => { setEditing(''); run() }} />
   return <div className="grid gap-3">
     <h2 className="text-xl font-extrabold">Fiches publiées ({data?.length ?? 0})</h2>
     <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Titre ou code-barres" aria-label="Rechercher une fiche" className={field} />
@@ -198,7 +200,41 @@ export function Catalogue() {
     {shown?.length === 0 && <p>Aucune fiche trouvée.</p>}
     {shown?.map(e => <div key={e.ean} className="flex items-center gap-2 border-b border-line pb-2">
       <p className="min-w-0 flex-1"><b>{e.titre}</b><br /><span className="text-xs text-dim">{e.ean}</span></p>
+      <button type="button" className={button} onClick={() => setEditing(e.ean)}>Modifier</button>
       <button type="button" className={`${button} text-flare`} onClick={() => confirm(`Supprimer « ${e.titre} » et ses photos pour TOUS les membres ?`) && run(() => destroy(e.ean))}>Supprimer</button>
     </div>)}
+  </div>
+}
+
+function Editeur({ ean, onBack }: { ean: string; onBack: () => void }) {
+  const { data, message, setMessage, run } = useData(async () => ({
+    fiche: check(await sb.from('editions').select('titre,film_titre,annee,realisateur,version').eq('ean', ean).single()),
+    photos: await gallery(ean),
+  }))
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const v = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
+    run(async () => {
+      const titre = [v.film_titre, v.version].filter(Boolean).join(' – ').slice(0, 150)
+      const rows = check(await sb.from('editions').update({ ...v, titre }).eq('ean', ean).select('ean'))
+      setMessage(rows.length ? 'Fiche enregistrée.' : 'Modification refusée.')
+    })
+  }
+  const inputs = [['film_titre', 'Titre du film'], ['annee', 'Année'], ['realisateur', 'Réalisation'], ['version', 'Version (ex. : 4K UHD Steelbook)']]
+  return <div className="grid gap-3">
+    <button type="button" className={button} onClick={onBack}>← Toutes les fiches</button>
+    <h2 className="text-xl font-extrabold">Modifier la fiche</h2>
+    <p className="text-xs text-dim">Code-barres {ean}</p>
+    {data && <form onSubmit={submit} className="grid gap-2">
+      {inputs.map(([name, label]) => <label key={name} className="grid gap-1 text-sm font-bold">{label}
+        <input name={name} required={name === 'film_titre'} maxLength={80} defaultValue={data.fiche[name] || (name === 'film_titre' ? data.fiche.titre : '')} className={field} /></label>)}
+      <button className={main}>Enregistrer</button>
+    </form>}
+    <p role="status">{message}</p>
+    <div className="flex flex-wrap gap-3">{data?.photos.map((p: any) => <figure key={p.id} className="grid w-24 gap-1 text-center text-xs text-dim">
+      <img src={p.url} alt={`Photo de ${p.pseudo}`} className="aspect-[2/3] w-full rounded object-cover" />
+      <figcaption>{p.pseudo} · ♥ {p.likes}{p.pending && ' · en attente'}</figcaption>
+      <button type="button" className="underline" onClick={() => confirm('Retirer cette photo du site ?') && run(async () => check(await sb.from('photos').update({ statut: 'refusee' }).eq('id', p.id)))}>Retirer</button>
+    </figure>)}</div>
   </div>
 }
