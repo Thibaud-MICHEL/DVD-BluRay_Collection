@@ -3,6 +3,7 @@ import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Di
 import Scanner from './Scanner'
 import Fiche from './Fiche'
 import Photos from './Photos'
+import { General } from './Notes'
 import ScanFlow from './ScanFlow'
 import UserMenu from './Menu'
 import { Ventes, BonsPlans, Activite } from './Social'
@@ -446,6 +447,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
               <p className="mt-3 text-sm font-bold">{[active.year || '', active.genre].filter(Boolean).join(' · ')}</p>
               {active.director && <p className="mt-1 text-sm text-dim">Réalisation : {active.director}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
+                <General key={active.id} movie={active} />
                 <button type="button" aria-pressed={Boolean(active.favorite)} className={control} onClick={() => toggleFavorite(active.id)}><Heart size={16} className={active.favorite ? 'fill-flare text-flare' : ''} />{active.favorite ? 'Dans les favoris' : 'Mettre en favori'}</button>
                 {active.wanted && <button type="button" className={primary} onClick={() => { setMovies(current => current.map(movie => movie.id === active.id ? { ...movie, wanted: false } : movie)); setNotice(`« ${active.title} » est maintenant dans votre collection.`); setModal(null); navigate('collection') }}><Plus size={17} />Passer en collection</button>}
               </div>

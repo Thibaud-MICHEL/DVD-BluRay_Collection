@@ -1,19 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Criteres } from './Notes'
 import { details, rate, remove, correct, sell, destroy } from './supabase'
 
-function Stars({ label, value, onChange }: { label: string; value: number | null; onChange: (n: number) => void }) {
-  return <div className="flex items-center gap-0.5">
-    <span className="w-20 text-sm">{label}</span>
-    <button type="button" aria-label={`${label} : zéro`} className="mr-1 px-1 text-xs text-dim" onClick={() => onChange(0)}>0</button>
-    {[1, 2, 3, 4, 5].map(n => <span key={n} className="relative text-2xl leading-none">
-      <span className="text-line">★</span>
-      <span className="absolute inset-0 overflow-hidden text-flare" style={{ width: (value ?? 0) >= n ? '100%' : (value ?? 0) >= n - 0.5 ? '50%' : 0 }}>★</span>
-      {[n - 0.5, n].map((v, i) => <button type="button" key={v} aria-label={`${label} : ${v} sur 5`} className={`absolute inset-y-0 w-1/2 ${i ? 'right-0' : 'left-0'}`} onClick={() => onChange(v)} />)}
-    </span>)}
-    <span className="ml-2 text-xs text-dim">{value ?? '—'}</span>
-  </div>
-}
-const criteria = [['image', 'Image'], ['son', 'Son'], ['bonus', 'Bonus'], ['boitier', 'Boîtier']]
 const field = 'min-h-11 rounded-lg border border-line bg-cinema px-3'
 const button = 'min-h-11 rounded-lg border border-line px-3.5 text-sm font-bold'
 
@@ -32,14 +20,7 @@ export default function Fiche({ movie, onRemove, onChange }: { movie: any; onRem
   }
 
   return <div className="fiche-page mt-5 grid gap-3 border-t border-line pt-4">
-    {movie.version && <p className="text-sm font-bold">{movie.version}</p>}
-    {data?.mine && !data.mine.envie && <>
-      <h3 className="font-extrabold">Mes notes</h3>
-      {[['general', 'Générale'], ...criteria].map(([key, label]) => <div key={key} className="flex flex-wrap items-center gap-x-2">
-        <Stars label={label} value={data.mine[`n_${key}`]} onChange={v => attempt(async () => { await rate(movie.id, `n_${key}`, v); await refresh() })} />
-        {data.average?.[key] != null && <span className="text-xs text-dim">moyenne {data.average[key]}</span>}
-      </div>)}
-    </>}
+    <Criteres movie={movie} />
     {data?.mine && !data.mine.envie && <><h3 className="font-extrabold">Mon avis</h3><form className="grid gap-2" onSubmit={event => {
       event.preventDefault()
       const avis = String(new FormData(event.currentTarget).get('avis')).trim()
