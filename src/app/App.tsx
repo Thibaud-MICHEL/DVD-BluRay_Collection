@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowDownUp, ArrowRight, Bookmark, Check, ChevronDown, Clapperboard, Disc3, Film, Grid2X2, Heart, LayoutGrid, List, Menu, Moon, Plus, Search, Shuffle, ShoppingBag, Tag, Users, X, type LucideIcon } from 'lucide-react'
 import Scanner from './Scanner'
 import Fiche from './Fiche'
+import Photos from './Photos'
 import ScanFlow from './ScanFlow'
 import UserMenu from './Menu'
 import { Ventes, BonsPlans, Activite } from './Social'
@@ -432,8 +433,8 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
             <p className="text-sm text-dim">L’annonce reste sur cet appareil. Elle n’est pas publiée.</p>
             <button type="submit" className={primary}>Enregistrer l’annonce</button>
           </form>}
-          {active && <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)] md:gap-x-8">
-            <div className="aspect-[2/3] w-full overflow-hidden rounded-lg md:sticky md:top-4 md:row-span-2"><Poster movie={active} /></div>
+          {active && <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)] md:gap-x-8">
+            <div className="md:row-span-2"><Photos key={active.id} movie={active} /></div>
             <div className="min-w-0">
               <FormatBadge format={active.format} />
               <p className="mt-3 text-sm font-bold">{[active.year || '', active.genre].filter(Boolean).join(' · ')}</p>
@@ -443,7 +444,7 @@ export default function App({ initialMovies }: { initialMovies: Movie[] }) {
                 {active.wanted && <button type="button" className={primary} onClick={() => { setMovies(current => current.map(movie => movie.id === active.id ? { ...movie, wanted: false } : movie)); setNotice(`« ${active.title} » est maintenant dans votre collection.`); setModal(null); navigate('collection') }}><Plus size={17} />Passer en collection</button>}
               </div>
             </div>
-            <div className="col-span-2 md:col-span-1 md:col-start-2">
+            <div className="md:col-start-2">
               <Fiche key={active.id} movie={active}
                 onRemove={() => { setMovies(current => current.filter(item => item.id !== active.id)); setModal(null) }}
                 onChange={next => setMovies(current => current.map(item => item.id === next.id ? next : item))} />

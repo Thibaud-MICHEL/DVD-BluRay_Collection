@@ -126,7 +126,7 @@ export function Activite() {
         <p className="flex justify-between gap-2 text-sm text-dim"><span><b>{a.pseudo}</b> a ajouté</span><time className="text-xs">{ago(a.ajoute_le)}</time></p>
         <h2 className="font-display text-2xl font-bold">{a.titre} <span className="text-base font-semibold text-dim">{a.annee}</span></h2>
         <p className="text-sm text-dim">{a.version}</p>
-        {a.note && <p className="text-flare" aria-label={`${a.note} sur 5`}>{'★'.repeat(a.note)}</p>}
+        {a.note && <p className="text-flare" aria-label={`${a.note} sur 5`}>{'★'.repeat(Math.floor(a.note))}{a.note % 1 ? '½' : ''}</p>}
         {a.avis && <p className="mt-1 whitespace-pre-line">{a.avis}</p>}
       </div>
     </article>)}

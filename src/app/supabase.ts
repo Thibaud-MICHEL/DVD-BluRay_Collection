@@ -11,8 +11,9 @@ const userId = async () => (await sb.auth.getSession()).data.session!.user.id
 async function posters(eans: string[]) {
   if (!eans.length) return new Map<string, string>()
   const uid = await userId()
-  const all = check(await sb.from('photos').select('ean,chemin,statut,user_id').in('ean', eans).order('cree_le'))
+  const all = check(await sb.from('photos').select('ean,chemin,statut,user_id,photo_likes(id)').in('ean', eans).order('cree_le', { ascending: false }))
   const list = all.filter((p: any) => p.statut === 'approuvee' || p.user_id === uid)
+    .sort((a: any, b: any) => a.photo_likes.length - b.photo_likes.length)
   if (!list.length) return new Map<string, string>()
   const signed = check(await sb.storage.from('photos').createSignedUrls(list.map((p: any) => p.chemin), 3600))
   return new Map<string, string>(list.map((p: any, i: number) => [p.ean, signed[i].signedUrl]))
@@ -21,7 +22,7 @@ async function posters(eans: string[]) {
 const toMovie = (ean: string, e: any, poster?: string) => ({
   id: ean, title: (e.film_titre || e.titre) as string, year: Number(e.annee) || 0,
   format: (e.version?.startsWith('4K') ? '4K UHD' : e.version?.startsWith('Blu') ? 'Blu-ray' : 'DVD') as '4K UHD' | 'Blu-ray' | 'DVD',
-  genre: (e.genre || '') as string, director: (e.realisateur || '') as string, poster,
+  version: (e.version || '') as string, genre: (e.genre || '') as string, director: (e.realisateur || '') as string, poster,
 })
 
 export async function load() {
@@ -44,7 +45,7 @@ export async function save(movies: any[]) {
   for (const m of movies) {
     if (!/^\d{8,14}$/.test(m.id) || known.get(m.id) === state(m)) continue
     if (!known.has(m.id)) check(await sb.from('editions').upsert(
-      { ean: m.id, titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.format },
+      { ean: m.id, titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.version || m.format, wikidata: m.wikidata || null },
       { onConflict: 'ean', ignoreDuplicates: true }))
     check(await sb.from('bibliotheque').upsert({ user_id: await userId(), ean: m.id, favori: !!m.favorite, envie: !!m.wanted }, { onConflict: 'user_id,ean' }))
     known.set(m.id, state(m))
@@ -70,7 +71,7 @@ export async function addPhoto(ean: string, file: File) {
 export async function details(ean: string) {
   const uid = await userId()
   return {
-    mine: check(await sb.from('bibliotheque').select('n_image,n_son,n_bonus,n_boitier,envie,lien,etat,avis').eq('user_id', uid).eq('ean', ean).maybeSingle()),
+    mine: check(await sb.from('bibliotheque').select('n_general,n_image,n_son,n_bonus,n_boitier,envie,lien,etat,avis').eq('user_id', uid).eq('ean', ean).maybeSingle()),
     average: check(await sb.rpc('notes_edition', { p_ean: ean }))[0],
     admin: check(await sb.from('profiles').select('is_admin').eq('id', uid).single()).is_admin as boolean,
   }
@@ -83,7 +84,7 @@ export async function remove(ean: string) {
   known.delete(ean)
 }
 export async function correct(m: any) {
-  const rows = check(await sb.from('editions').update({ titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.format }).eq('ean', m.id).select('ean'))
+  const rows = check(await sb.from('editions').update({ titre: `${m.title} – ${m.format}`, film_titre: m.title, annee: String(m.year || ''), genre: m.genre, realisateur: m.director, version: m.version || m.format }).eq('ean', m.id).select('ean'))
   if (!rows.length) throw new Error('Correction refusée.')
 }
 export async function owned(ean: string) {
@@ -96,10 +97,17 @@ export async function sell(ean: string, lien: string | null, etat: string | null
   check(await sb.from('bibliotheque').update({ lien, etat }).eq('user_id', await userId()).eq('ean', ean))
 }
 export async function gallery(ean: string) {
-  const rows = check(await sb.from('photos').select('chemin,profiles(pseudo)').eq('ean', ean).eq('statut', 'approuvee').order('cree_le'))
+  const uid = await userId()
+  const all = check(await sb.from('photos').select('id,chemin,statut,user_id,profiles(pseudo),photo_likes(user_id)').eq('ean', ean).order('cree_le'))
+  const rows = all.filter((p: any) => p.statut === 'approuvee' || (p.user_id === uid && p.statut === 'en_attente'))
+    .sort((a: any, b: any) => b.photo_likes.length - a.photo_likes.length)
   if (!rows.length) return []
   const signed = check(await sb.storage.from('photos').createSignedUrls(rows.map((r: any) => r.chemin), 3600))
-  return rows.map((r: any, i: number) => ({ url: signed[i].signedUrl as string, pseudo: r.profiles.pseudo as string }))
+  return rows.map((r: any, i: number) => ({ id: r.id as number, url: signed[i].signedUrl as string, pseudo: r.profiles.pseudo as string,
+    pending: r.statut !== 'approuvee', likes: r.photo_likes.length as number, liked: r.photo_likes.some((l: any) => l.user_id === uid) as boolean }))
+}
+export async function like(id: number, liked: boolean) {
+  check(liked ? await sb.from('photo_likes').delete().eq('photo_id', id).eq('user_id', await userId()) : await sb.from('photo_likes').insert({ photo_id: id }))
 }
 export async function destroy(ean: string) {
   const photos = check(await sb.from('photos').select('chemin').eq('ean', ean))
